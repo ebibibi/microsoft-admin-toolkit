@@ -171,12 +171,16 @@
       "path": "Teams/TeamおよびTeamメンバーの一覧表示/Export-TeamsMembers.ps1",
       "runbook": "Teams/TeamおよびTeamメンバーの一覧表示/README.md",
       "effect": "read-only",
-      "status": "legacy-unverified",
+      "status": "experimental",
       "permissions": "Not independently verified. Read runbook and verify least privilege for the target service.",
       "dependencies": [],
-      "tests": [],
+      "tests": [
+        "tests/test_export_teams_members.py"
+      ],
       "sources": [],
-      "evidence": []
+      "evidence": [
+        "docs/evidence/export-teams-members-offline.json"
+      ]
     },
     {
       "id": "export-teamsmembers_includechannels",

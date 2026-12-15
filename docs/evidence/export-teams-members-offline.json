@@ -1,0 +1,20 @@
+{
+  "entry_id": "export-teamsmembers",
+  "date": "2026-12-16",
+  "scope": "offline",
+  "outcome": "passed",
+  "artifacts": {
+    "Teams/TeamおよびTeamメンバーの一覧表示/Export-TeamsMembers.ps1": "0b64bdf44da5ef6575258f5d2af2103537eade4f185ec6aa6c4835b267d16c7f",
+    "Teams/TeamおよびTeamメンバーの一覧表示/README.md": "aa98cdaaf5a53bcd1812e5cf7ccd7fc46e8ce450d56d03ad560ebe84d2a39b26",
+    "tests/test_export_teams_members.py": "6d6d53ef9ed5f7164157f573a86c985f8c88b369a407eb4c41ce5eab99974c5d"
+  },
+  "runtime": "Ubuntu 22.04.5, PowerShell 7.7.1, Python 3.10.12. MicrosoftTeams was replaced by a stub module.",
+  "procedure": "Run python3 -m unittest tests.test_export_teams_members against the previous revision of the script, then against this one. The stub returns users only for the role requested and the launcher refuses to run unless the stub is the only MicrosoftTeams module available.",
+  "expected": "The previous revision fails because it has no Guests column. This revision lists guests per team, keeps TeamName, Owners and Members unchanged, keeps a row for a team without guests, and writes UTF-8 with a BOM.",
+  "observed": "Previous revision: 3 of 4 cases failed on the missing Guests column. This revision: all 4 cases passed.",
+  "limitations": [
+    "The script has not been run against a tenant by this check; sign-in, permissions, throttling and query failures are untested.",
+    "The Microsoft Learn page for Get-TeamUser lists only Owner and Member for -Role. Acceptance of Guest was read from the parameter definitions of MicrosoftTeams 7.5.0 and 8.1.0, not observed in a tenant query; other module versions were not checked.",
+    "Export-TeamsMembers_IncludeChannels.ps1 queries only Owner and Member and is not changed here."
+  ]
+}

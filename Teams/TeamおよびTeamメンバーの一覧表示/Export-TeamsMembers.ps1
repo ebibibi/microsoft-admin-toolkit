@@ -27,11 +27,17 @@ foreach ($team in $teams) {
     $memberNames = $members | ForEach-Object { $_.User }
     $memberNames = $memberNames -join ", "
 
+    # Get the team guests (guests are not returned by -Role Member)
+    $guests = Get-TeamUser -GroupId $teamId -Role Guest
+    $guestNames = $guests | ForEach-Object { $_.User }
+    $guestNames = $guestNames -join ", "
+
     # Add to the output array
     $output += [PSCustomObject]@{
         TeamName  = $teamName
         Owners    = $ownerNames
         Members   = $memberNames
+        Guests    = $guestNames
     }
 }
 
