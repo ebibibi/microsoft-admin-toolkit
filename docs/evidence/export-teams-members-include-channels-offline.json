@@ -1,0 +1,20 @@
+{
+  "entry_id": "export-teamsmembers_includechannels",
+  "date": "2026-12-16",
+  "scope": "offline",
+  "outcome": "passed",
+  "artifacts": {
+    "Teams/Teamチャンネル一覧およびメンバーの一覧表示/Export-TeamsMembers_IncludeChannels.ps1": "4c1aa744364f2faaa422d3e1afc75fc755c67ad2ae13189a090424690c3e0b2f",
+    "Teams/Teamチャンネル一覧およびメンバーの一覧表示/README.md": "f46efe84a4a9a9c9b8e62ecd0ff0a5bc89469b6d6fabb7bbbeadcee7488b1177",
+    "tests/test_export_teams_members_include_channels.py": "e9bb54112f15a6a676a5c0acdc83442d0aa9836ce22b5386d7b550a3b9395e97"
+  },
+  "runtime": "Ubuntu 22.04.5, PowerShell 7.7.1, Python 3.10.12. MicrosoftTeams was replaced by a stub module.",
+  "procedure": "Run python3 -m unittest tests.test_export_teams_members_include_channels against the previous revision of the script, then against this one. The stub returns users only for the role and channel requested, and the launcher refuses to run unless the stub is the only MicrosoftTeams module available.",
+  "expected": "The previous revision fails because it has no Guests column. This revision lists guests on the team row and on each channel row, keeps the existing columns and row order, leaves Guests empty for a channel without guests, and writes UTF-8 with a BOM.",
+  "observed": "Previous revision: 3 of 5 cases failed on the missing Guests column. This revision: all 5 cases passed.",
+  "limitations": [
+    "The script has not been run against a tenant by this check; sign-in, permissions, throttling and query failures are untested.",
+    "The Microsoft Learn pages for Get-TeamUser and Get-TeamChannelUser list only Owner and Member for -Role. Acceptance of Guest by both was read from the parameter definitions of MicrosoftTeams 7.5.0, not observed in a tenant query; other versions were not checked for Get-TeamChannelUser.",
+    "What Get-TeamChannelUser returns for guests in standard, private and shared channels was not checked."
+  ]
+}
