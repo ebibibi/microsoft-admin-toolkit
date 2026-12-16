@@ -27,12 +27,18 @@ foreach ($team in $teams) {
     $memberNames = $members | ForEach-Object { $_.User }
     $memberNames = $memberNames -join ", "
 
+    # Get the team guests (guests are not returned by -Role Member)
+    $guests = Get-TeamUser -GroupId $teamId -Role Guest
+    $guestNames = $guests | ForEach-Object { $_.User }
+    $guestNames = $guestNames -join ", "
+
     # Add team info to the output array
     $output += [PSCustomObject]@{
         TeamName  = $teamName
         ChannelName  = "N/A"
         Owners    = $ownerNames
         Members   = $memberNames
+        Guests    = $guestNames
     }
 
     # Get the list of channels for the team
@@ -51,12 +57,18 @@ foreach ($team in $teams) {
         $channelOwnerNames = $channelOwners | ForEach-Object { $_.User }
         $channelOwnerNames = $channelOwnerNames -join ", "
 
+        # Get the channel guests
+        $channelGuests = Get-TeamChannelUser -GroupId $teamId -DisplayName $channelName -Role Guest
+        $channelGuestNames = $channelGuests | ForEach-Object { $_.User }
+        $channelGuestNames = $channelGuestNames -join ", "
+
         # Add channel info to the output array
         $output += [PSCustomObject]@{
             TeamName     = $teamName
             ChannelName  = $channelName
             Owners = $channelOwnerNames
             Members = $channelMemberNames
+            Guests = $channelGuestNames
         }
     }
 }
