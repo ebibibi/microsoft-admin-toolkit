@@ -17,7 +17,17 @@ $ZipUrl = "https://github.com/mosynthkey/Melissa/releases/download/v$Version/Mel
 $ZipSha256 = '831C07081E97B9BBD90C17D3FA8E74962618015A0CB99EA856271EBBC4890041'
 $InstallerName = "Melissa_Installer_v$Version.exe"
 $InstallerSha256 = 'FDB2A15404B46110A9F3D033D7CB740281192D75B35358DC1B1ABC1D22EA65E5'
-$WorkDir = Join-Path $env:TEMP 'MelissaSetup'
+$WorkDir = $null
+
+function New-SecureWorkDir {
+    param([string]$Name)
+    # Only SYSTEM and Administrators can write here, from the moment the folder exists.
+    $security = New-Object System.Security.AccessControl.DirectorySecurity
+    $security.SetSecurityDescriptorSddlForm('D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)')
+    $path = Join-Path $env:ProgramData "$Name-$([guid]::NewGuid().ToString('N'))"
+    [void][System.IO.Directory]::CreateDirectory($path, $security)
+    $path
+}
 
 function Assert-Sha256 {
     param([string]$Path, [string]$Expected)
@@ -33,8 +43,7 @@ try {
         exit 1
     }
 
-    Remove-Item -Path $WorkDir -Recurse -Force -ErrorAction SilentlyContinue
-    New-Item -Path $WorkDir -ItemType Directory -Force | Out-Null
+    $WorkDir = New-SecureWorkDir 'MelissaSetup'
     $zip = Join-Path $WorkDir 'Melissa.zip'
 
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -58,5 +67,5 @@ catch {
     exit 1
 }
 finally {
-    Remove-Item -Path $WorkDir -Recurse -Force -ErrorAction SilentlyContinue
+    if ($WorkDir) { Remove-Item -Path $WorkDir -Recurse -Force -ErrorAction SilentlyContinue }
 }
