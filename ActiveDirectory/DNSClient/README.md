@@ -42,9 +42,11 @@ DNS 動的更新に関するレジストリ設定を収集してレポートを�
 - `adapters.csv` - アダプター別設定
 - `README.txt` - レポートの説明
 
+値が無い場合は `(not set)` と既定値を出力します。読み取れなかった場合は `(取得失敗)` と `Unknown` を出力し、警告とエラーで終わります。
+
 ## 前提条件
 
-- Windows PowerShell 3.0 以上
+- Windows PowerShell 3.0 以上、または PowerShell 7
 - 管理者権限で実行
 
 ## 注意事項

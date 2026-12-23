@@ -54,6 +54,7 @@ function Get-DomainTargetName {
     $netbios = (Get-CimInstance Win32_NTDomain -ErrorAction SilentlyContinue |
         Where-Object { $_.DnsForestName -and $_.DomainName } | Select-Object -First 1).DomainName
     if ($netbios) { [void]$names.Add($netbios) }
+    else { Write-Warning "ドメインのNetBIOS名を取得できませんでした。「DOMAIN\*」形式の宛先は PointsToDc で判定できません" }
     foreach ($dc in $domain.DomainControllers) {
         [void]$names.Add($dc.Name)
         [void]$names.Add(($dc.Name -split "\.")[0])
@@ -101,9 +102,12 @@ function Get-SystemSavedCredential {
 }
 
 function Remove-SystemSavedCredential {
+    [CmdletBinding(SupportsShouldProcess)]
     param([Parameter(Mandatory)][string]$FullTarget)
     # SYSTEMのコマンド行に入るので、想定外の文字は通さない
     if ($FullTarget -notmatch '^[A-Za-z]+:target=[\w\.\-\*\\:]+$') { throw "想定外の宛先です: $FullTarget" }
+    if (-not $PSCmdlet.ShouldProcess("$env:COMPUTERNAME の SYSTEM: $FullTarget", "保存資格情報の削除")) { return }
+    $ConfirmPreference = "None"   # 確認は上で済んでいる。内部のタスク登録でもう一度聞かない
     $r = Invoke-CmdkeyAsSystem -CmdkeyArguments "/delete:$FullTarget"
     if ($r.ExitCode -ne 0) { throw "削除に失敗しました（結果コード: $($r.ExitCode)）: $($r.Output)" }
     if (Get-SystemSavedCredential | Where-Object FullTarget -eq $FullTarget) { throw "削除後も残っています: $FullTarget" }
