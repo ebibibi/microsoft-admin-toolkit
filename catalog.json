@@ -127,12 +127,17 @@
       "path": "ActiveDirectory/DNSClient/Check-DnsUpdateRegistry.ps1",
       "runbook": "ActiveDirectory/DNSClient/README.md",
       "effect": "read-only",
-      "status": "legacy-unverified",
+      "status": "experimental",
       "permissions": "Not independently verified. Read runbook and verify least privilege for the target service.",
       "dependencies": [],
-      "tests": [],
+      "tests": [
+        "tests/test_device_scripts.py",
+        "tests/pwsh_stub.py"
+      ],
       "sources": [],
-      "evidence": []
+      "evidence": [
+        "docs/evidence/check-dns-update-registry-offline.json"
+      ]
     },
     {
       "id": "connect-exchange",
@@ -1004,10 +1009,14 @@
       "status": "experimental",
       "permissions": "Local administrator on the device. Creates and removes a temporary SYSTEM scheduled task; listing changes no credential, deletion happens only through Remove-SystemSavedCredential.",
       "dependencies": [],
-      "tests": [],
+      "tests": [
+        "tests/test_device_scripts.py",
+        "tests/pwsh_stub.py"
+      ],
       "sources": [],
       "evidence": [
-        "docs/evidence/system-saved-credential-lab.json"
+        "docs/evidence/system-saved-credential-lab.json",
+        "docs/evidence/system-saved-credential-whatif-offline.json"
       ]
     },
     {

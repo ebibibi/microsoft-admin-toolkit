@@ -8,6 +8,7 @@ the domain. Dot-source it from an elevated Windows PowerShell 5.1 session on a d
 . .\SystemSavedCredential.ps1
 $creds = @(Get-SystemSavedCredential)          # throws when the check could not run
 $creds | Where-Object PointsToDc               # candidates; review before deleting
+Remove-SystemSavedCredential -FullTarget 'Domain:target=dc01' -WhatIf   # shows the target only
 Remove-SystemSavedCredential -FullTarget 'Domain:target=dc01'   # explicit delete, re-lists to confirm
 ```
 

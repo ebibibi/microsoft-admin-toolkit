@@ -1,0 +1,19 @@
+{
+  "entry_id": "check-dnsupdateregistry",
+  "date": "2026-12-23",
+  "scope": "offline",
+  "outcome": "passed",
+  "artifacts": {
+    "ActiveDirectory/DNSClient/Check-DnsUpdateRegistry.ps1": "dfb766bdc533ba2ec8d036e8fe3db442ce9f75f9e1522c6775dc9dba59374aec",
+    "ActiveDirectory/DNSClient/README.md": "65ed18100b312850d92871d6c5384ff0e34873a4875ecd888ef67ebf6b3f4e9c",
+    "tests/test_device_scripts.py": "53f159af2859566492c355c726c57778036f921053c756ea80a9bc1692d168cd",
+    "tests/pwsh_stub.py": "2973878abaec540ee1b101f8d28bc47eb1a2d93036e5ccf6765677b5d794072b"
+  },
+  "runtime": "Ubuntu 22.04.5, PowerShell 7.7.1, Python 3.10.12. Registry, adapter and scheduled task access were replaced by stubs.",
+  "procedure": "Run python3 -m unittest tests.test_device_scripts against the previous revision, then against this one.",
+  "expected": "Values that cannot be read are Unknown and the run ends with an error. Missing values keep their defaults. Adapter names are resolved.",
+  "observed": "Previous revision: all 3 cases for this script failed. This revision: they passed.",
+  "limitations": [
+    "No Windows device was used. The registry, access errors and Windows PowerShell 5.1 are untested."
+  ]
+}

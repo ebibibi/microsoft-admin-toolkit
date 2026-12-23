@@ -30,7 +30,9 @@ $stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
 $OutDir = Join-Path -Path (Get-Location) -ChildPath "DNSUpdateRegistryReport_$stamp"
 New-Item -Path $OutDir -ItemType Directory -Force | Out-Null
 
-# --- ヘルパー：レジストリ値取得（存在しない→$null） ---
+# --- ヘルパー：レジストリ値取得（存在しない→$null、読めない→$Unreadable） ---
+$Unreadable = '(取得失敗)'
+$readFailures = New-Object System.Collections.Generic.List[string]
 function Get-RegValue {
     param(
         [Parameter(Mandatory)] [string] $Path,
@@ -46,9 +48,12 @@ function Get-RegValue {
         return $null
     }
     catch {
-        return $null
+        # 「未設定」と区別する。未設定なら既定値が有効だが、読めないときは分からない。
+        $readFailures.Add("$Path : $Name : $($_.Exception.Message)")
+        return $Unreadable
     }
 }
+function Test-Unreadable($value) { $value -is [string] -and $value -eq $Unreadable }
 
 # --- ヘルパー：意味付け（簡易） ---
 function Meaning-DisableDynamicUpdate([Nullable[int]]$value) {
@@ -104,13 +109,14 @@ $globalKeys = @(
 foreach ($g in $globalKeys) {
     $val = Get-RegValue -Path $g.Path -Name $g.Name
     $present = ($null -ne $val)
-    $effective = if ($present) { [int64]$val } else { [int64]$g.Default }
-    $meaning = if ($g.MeaningFunc) { & $g.MeaningFunc $val } else { '' }
+    $failed = Test-Unreadable $val
+    $effective = if ($failed) { 'Unknown' } elseif ($present) { [int64]$val } else { [int64]$g.Default }
+    $meaning = if ($failed) { '読み取れなかったため不明' } elseif ($g.MeaningFunc) { & $g.MeaningFunc $val } else { '' }
 
     $globalRows += [pscustomobject]@{
         SettingName = $g.Name
         RegistryPath = $g.Path
-        Present      = if($present){'Yes'}else{'No'}
+        Present      = if($failed){'Unknown'}elseif($present){'Yes'}else{'No'}
         Value        = if($present){$val}else{'(not set)'}
         Default      = $g.Default
         Effective    = $effective
@@ -131,12 +137,12 @@ $guidToName = @{}
 try {
     $adapters = Get-NetAdapter -ErrorAction Stop | Where-Object { $_.InterfaceGuid -ne $null }
     foreach ($a in $adapters) {
-        $guidToName[$a.InterfaceGuid.Guid.ToUpper()] = $a.Name
+        $guidToName["$($a.InterfaceGuid)".ToUpper()] = $a.Name
     }
 }
 catch {
-    # WMI フォールバック
-    $nics = Get-WmiObject Win32_NetworkAdapter -ErrorAction SilentlyContinue | Where-Object { $_.GUID }
+    # CIM フォールバック
+    $nics = Get-CimInstance Win32_NetworkAdapter -ErrorAction SilentlyContinue | Where-Object { $_.GUID }
     foreach ($n in $nics) {
         $guidToName[$n.GUID.ToUpper()] = $n.NetConnectionID
     }
@@ -152,21 +158,25 @@ if (Test-Path -LiteralPath $ifBase) {
 
         $ifVal = Get-RegValue -Path $ifPath -Name 'DisableDynamicUpdate'
         $ifPresent = ($null -ne $ifVal)
-        $ifEffective = if ($ifPresent) { [int64]$ifVal } else { [int64]$Defaults.PerInterface_DisableDynamicUpdate }
+        $ifFailed = Test-Unreadable $ifVal
+        $ifEffective = if ($ifFailed) { 'Unknown' } elseif ($ifPresent) { [int64]$ifVal } else { [int64]$Defaults.PerInterface_DisableDynamicUpdate }
 
-        # 実効判定：両方0なら「有効」
-        $dnsUpdateEnabled = if ( ($globalDisable -eq 0) -and ($ifEffective -eq 0) ) { 'Enabled' } else { 'Disabled' }
+        # 実効判定：両方0なら「有効」、どちらかが0以外なら「無効」、読めない値が残れば「不明」
+        $known = @(@($globalDisable, $ifEffective) | Where-Object { $_ -isnot [string] })
+        $dnsUpdateEnabled = if (@($known | Where-Object { $_ -ne 0 }).Count -gt 0) { 'Disabled' }
+                            elseif ($known.Count -lt 2) { 'Unknown' }
+                            else { 'Enabled' }
 
         $ifRows += [pscustomobject]@{
             InterfaceGuid  = $guid
             InterfaceName  = $ifName
             RegistryPath   = $ifPath
-            Present        = if($ifPresent){'Yes'}else{'No'}
+            Present        = if($ifFailed){'Unknown'}elseif($ifPresent){'Yes'}else{'No'}
             Value          = if($ifPresent){$ifVal}else{'(not set)'}
             Effective      = $ifEffective
             Global_DisableDynamicUpdate = $globalDisable
             DNS_Update_Effective        = $dnsUpdateEnabled
-            Meaning       = Meaning-DisableDynamicUpdate $ifVal
+            Meaning       = if($ifFailed){'読み取れなかったため不明'}else{Meaning-DisableDynamicUpdate $ifVal}
         }
     }
 }
@@ -183,16 +193,18 @@ if (Test-Path -LiteralPath $adaptersBase) {
         $path = $_.PSPath
         $val = Get-RegValue -Path $path -Name 'MaxNumberOfAddressesToRegister'
         $present = ($null -ne $val)
-        $effective = if ($present) { [int64]$val } else { [int64]$Defaults.MaxNumberOfAddressesToRegister }
+        $failed = Test-Unreadable $val
+        $effective = if ($failed) { 'Unknown' } elseif ($present) { [int64]$val } else { [int64]$Defaults.MaxNumberOfAddressesToRegister }
 
-        $note = if ($effective -eq 0) { 'このアダプターはIPをDNS登録しない（Max=0）' }
+        $note = if ($failed) { '読み取れなかったため不明' }
+                elseif ($effective -eq 0) { 'このアダプターはIPをDNS登録しない（Max=0）' }
                 elseif ($effective -eq 1) { '既定：最初の1つのIPのみ登録' }
                 else { '複数IPを最大 値 分まで登録' }
 
         $adRows += [pscustomobject]@{
             AdapterKeyName = $nameKey
             RegistryPath   = $path
-            Present        = if($present){'Yes'}else{'No'}
+            Present        = if($failed){'Unknown'}elseif($present){'Yes'}else{'No'}
             Value          = if($present){$val}else{'(not set)'}
             Default        = $Defaults.MaxNumberOfAddressesToRegister
             Effective      = $effective
@@ -229,4 +241,8 @@ $readme += ""
 $readme += "Effective DNS update = (Global DisableDynamicUpdate == 0) AND (Per-Interface DisableDynamicUpdate == 0)"
 $readme | Out-File -FilePath (Join-Path $OutDir 'README.txt') -Encoding UTF8
 
+if ($readFailures.Count -gt 0) {
+    foreach ($failure in $readFailures) { Write-Warning "読み取れませんでした: $failure" }
+    Write-Error "読み取れなかった値が $($readFailures.Count) 件あります。該当する行は Unknown です。Output -> $OutDir"
+}
 Write-Host "✅ Completed. Output -> $OutDir"

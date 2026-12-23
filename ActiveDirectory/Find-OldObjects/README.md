@@ -42,6 +42,11 @@ Active Directory から長期間ログオンしていないユーザーやコン
 - Name: コンピューター名
 - LastLogonDate: 最終ログオン日時
 
+## 検出されないもの
+
+一度もログオンしていないアカウントは `lastLogonTimestamp` が無いため、どちらのスクリプトの結果にも出ません。
+未使用のアカウントも含めて調べるには [Invoke-ADStaleInventory](../Invoke-ADStaleInventory/README.md) を使います。
+
 ## 前提条件
 
 - Windows PowerShell 5.1 以上、または PowerShell 7 以上
