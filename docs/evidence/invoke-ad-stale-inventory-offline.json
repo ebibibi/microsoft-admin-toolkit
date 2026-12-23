@@ -1,0 +1,21 @@
+{
+  "entry_id": "invoke-adstaleinventory",
+  "date": "2026-12-23",
+  "scope": "offline",
+  "outcome": "passed",
+  "artifacts": {
+    "ActiveDirectory/Invoke-ADStaleInventory/Invoke-ADStaleInventory.ps1": "0f317c6b68aa9ce8eb7a0f5edbd8ca38a551f214409acd7166b83ef9254810b6",
+    "ActiveDirectory/Invoke-ADStaleInventory/README.md": "b0b037eeabbada1ba32d84f8e0391ab2e3965baf4862f9f8cc841afdfd253a55",
+    "tests/test_ad_stale_inventory.py": "4e9133e418e12d0901f3faf2ce3f79e20425e32378e45163d474d6ca89d8a5eb",
+    "tests/pwsh_stub.py": "2973878abaec540ee1b101f8d28bc47eb1a2d93036e5ccf6765677b5d794072b"
+  },
+  "runtime": "Ubuntu 22.04.5, PowerShell 7.7.1, Python 3.10.12, and Windows Server 2025, Windows PowerShell 5.1.26100.34029, ja-JP. The ActiveDirectory and DnsServer modules were replaced by stub modules.",
+  "procedure": "Run python3 -m unittest tests.test_ad_stale_inventory against the previous revision, then against this one. Run the script with the same stub modules in Windows PowerShell 5.1.",
+  "expected": "Only the demoted domain controller is a leftover. Failed reads are listed, end the run with an error and withhold the findings that depend on them. Built-in accounts are not listed. IPv4 ranges are computed correctly.",
+  "observed": "Previous revision: all 9 cases failed. This revision: all cases passed. In Windows PowerShell 5.1 a complete run and four runs with a failed read gave the same findings as PowerShell 7.",
+  "limitations": [
+    "No domain or DNS server was contacted. Real cmdlet errors, permissions and large directories are untested.",
+    "Get-ADDomainController does not prove that a domain controller is reachable.",
+    "Computers and users are read from the current domain only."
+  ]
+}

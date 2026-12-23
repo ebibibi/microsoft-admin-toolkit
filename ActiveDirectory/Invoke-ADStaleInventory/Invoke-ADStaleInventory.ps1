@@ -21,49 +21,80 @@ function Invoke-ADStaleInventory {
     $now = Get-Date
     $inactiveThresholdDate = $now.AddDays(-1 * $InactiveDays)
 
-    $rootDse = Get-ADRootDSE
-    $configNC = $rootDse.configurationNamingContext
-    $domainNC = $rootDse.defaultNamingContext
+    # 読み取りに失敗した項目。0件と区別し、失敗した情報に依存する判定は出さない。
+    $failures = New-Object System.Collections.Generic.List[string]
+    function Read-Directory([string]$What, [scriptblock]$Query) {
+        $items = New-Object System.Collections.Generic.List[object]
+        $complete = $true
+        try { & $Query | ForEach-Object { $items.Add($_) } }
+        catch {
+            $complete = $false
+            $failures.Add("${What}: $($_.Exception.Message)")
+        }
+        [pscustomobject]@{ Complete = $complete; Items = $items.ToArray() }
+    }
+
+    try {
+        $configNC = (Get-ADRootDSE -ErrorAction Stop).configurationNamingContext
+        $forest = Get-ADForest -ErrorAction Stop
+    } catch {
+        throw "Active Directory に接続できないため中止しました: $($_.Exception.Message)"
+    }
+    $forestDomains = @($forest.Domains)
 
     $results = New-Object System.Collections.Generic.List[object]
 
-    # ===== 1. DCメタデータ（前回と同等） =====
-    $liveDCs = Get-ADDomainController -Filter * -ErrorAction SilentlyContinue |
-        Select-Object HostName,Name,IPv4Address,Site,ComputerObjectDN
+    # ===== 1. DCメタデータ =====
+    # 構成パーティションにはフォレスト全体のDCが載るため、稼働DCも全ドメインから集める。
+    $liveDCs = @()
+    $liveComplete = $true
+    foreach ($domain in $forestDomains) {
+        $read = Read-Directory "ドメイン $domain のDC一覧" { Get-ADDomainController -Filter * -Server $domain -ErrorAction Stop }
+        if (-not $read.Complete) { $liveComplete = $false }
+        $liveDCs += @($read.Items | Where-Object { $_.HostName } | ForEach-Object {
+            [pscustomobject]@{ HostName = $_.HostName; Domain = $domain }
+        })
+    }
 
-    $ntdsObjects = Get-ADObject -SearchBase $configNC `
-        -LDAPFilter '(objectClass=nTDSDSA)' -Properties objectClass,distinguishedName,objectGUID,invocationId,msDS-Behavior-Version `
-        -ErrorAction SilentlyContinue
+    $ntdsRead = Read-Directory 'NTDS Settings の一覧' {
+        Get-ADObject -SearchBase $configNC -LDAPFilter '(objectClass=nTDSDSA)' -Properties distinguishedName -ErrorAction Stop
+    }
 
-    $dcMeta = foreach ($ntds in $ntdsObjects) {
-        $serverDN = ($ntds.DistinguishedName -split '(?i),CN=NTDS Settings,')[0]
-        $serverObj = Get-ADObject -Identity $serverDN -Properties dNSHostName,siteObject -ErrorAction SilentlyContinue
+    $dcMeta = @(foreach ($ntds in $ntdsRead.Items) {
+        $serverDN = $ntds.DistinguishedName -replace '(?i)^CN=NTDS Settings,', ''
+        $serverRead = Read-Directory "サーバー $serverDN" { Get-ADObject -Identity $serverDN -Properties dNSHostName -ErrorAction Stop }
+        $serverObj = $serverRead.Items | Select-Object -First 1
         if (-not $serverObj) { continue }
         $comp = $null
+        $computerComplete = $true
+        $live = $null
         if ($serverObj.dNSHostName) {
-            $comp = Get-ADComputer -Filter "dnsHostName -eq '$($serverObj.dNSHostName)'" -Properties lastLogonTimestamp,Enabled,whenCreated `
-                -ErrorAction SilentlyContinue
+            $hostName = [string]$serverObj.dNSHostName
+            $live = $liveDCs | Where-Object { $_.HostName -eq $hostName } | Select-Object -First 1
+            $suffix = ($hostName -split '\.', 2)[1]
+            $searchDomains = if ($live) { @($live.Domain) } elseif ($forestDomains -contains $suffix) { @($suffix) } else { $forestDomains }
+            foreach ($domain in $searchDomains) {
+                $read = Read-Directory "$hostName のComputerオブジェクト ($domain)" {
+                    Get-ADComputer -Filter "dnsHostName -eq '$hostName'" -Server $domain -Properties lastLogonTimestamp -ErrorAction Stop
+                }
+                if (-not $read.Complete) { $computerComplete = $false }
+                if ($read.Items.Count -gt 0) { $comp = $read.Items[0]; break }
+            }
         }
         [pscustomobject]@{
             ServerObjectDN        = $serverObj.DistinguishedName
-            NTDSDN                = $ntds.DistinguishedName
             DNSHostName           = $serverObj.dNSHostName
-            ADSiteObject          = $serverObj.siteObject
+            IsLive                = [bool]$live
             ComputerDN            = $comp.DistinguishedName
-            ComputerEnabled       = $comp.Enabled
-            ComputerWhenCreated   = $comp.whenCreated
+            ComputerRead          = $computerComplete
             ComputerLastLogonTS   = $comp.lastLogonTimestamp
         }
-    }
-
-    $liveNames = $liveDCs.HostName | ForEach-Object { $_.ToLower() }
+    })
 
     foreach ($row in $dcMeta) {
-        $isReachable = $false
-        if ($row.DNSHostName) {
-            $isReachable = $liveNames -contains $row.DNSHostName.ToLower()
-        }
-        if (-not $isReachable) {
+        if (-not $row.IsLive) {
+            # 読めなかったドメインのDCかもしれないため、残骸とは判定しない。
+            if (-not $liveComplete) { continue }
             $lastSeen = $null
             if ($row.ComputerLastLogonTS) { $lastSeen = [DateTime]::FromFileTime([int64]$row.ComputerLastLogonTS) }
             $results.Add([pscustomobject]@{
@@ -75,7 +106,7 @@ function Invoke-ADStaleInventory {
                 Confidence         = 'High'
                 RecommendedAction  = 'ntdsutil等でメタデータクリーンアップ検討 (要慎重)'
             })
-        } elseif (-not $row.ComputerDN) {
+        } elseif ($row.ComputerRead -and -not $row.ComputerDN) {
             $results.Add([pscustomobject]@{
                 Category           = 'DC-Metadata'
                 Name               = $row.DNSHostName
@@ -89,8 +120,10 @@ function Invoke-ADStaleInventory {
     }
 
     # ===== 2. 使われていないコンピュータ =====
-    $computers = Get-ADComputer -Filter * -Properties lastLogonTimestamp,whenCreated,Enabled,OperatingSystem,PasswordLastSet -ErrorAction SilentlyContinue
-    foreach ($c in $computers) {
+    $computerRead = Read-Directory 'コンピューターの一覧' {
+        Get-ADComputer -Filter * -Properties lastLogonTimestamp,whenCreated,Enabled -ErrorAction Stop
+    }
+    foreach ($c in $computerRead.Items) {
         $llts = $null
         if ($c.lastLogonTimestamp) { $llts = [DateTime]::FromFileTime([int64]$c.lastLogonTimestamp) }
         $isDisabled = ($c.Enabled -eq $false)
@@ -111,8 +144,12 @@ function Invoke-ADStaleInventory {
     }
 
     # ===== 3. 使われていないユーザー =====
-    $users = Get-ADUser -Filter * -Properties lastLogonTimestamp,Enabled,whenCreated,PasswordNeverExpires,PasswordLastSet -ErrorAction SilentlyContinue
-    foreach ($u in $users) {
+    $userRead = Read-Directory 'ユーザーの一覧' {
+        Get-ADUser -Filter * -Properties lastLogonTimestamp,Enabled,whenCreated,PasswordNeverExpires -ErrorAction Stop
+    }
+    foreach ($u in $userRead.Items) {
+        # 組み込みアカウント (Administrator, Guest, krbtgt など) は無効や未使用が正常で、削除してはいけない。
+        if ("$($u.SID)" -match '-50[0-4]$' -or $u.SamAccountName -match '^krbtgt(_\d+)?$') { continue }
         $ullts = $null
         if ($u.lastLogonTimestamp) { $ullts = [DateTime]::FromFileTime([int64]$u.lastLogonTimestamp) }
         $isDisabledUser = ($u.Enabled -eq $false)
@@ -135,49 +172,56 @@ function Invoke-ADStaleInventory {
 
     # ===== 4. (任意) 降格DC名のDNS残骸 =====
     if ($CheckDns) {
-        # 自動的にDNSサーバーを選択（稼働DCの最初の1つを使用）
-        $selectedDnsServer = $null
-        if ($liveDCs -and $liveDCs.Count -gt 0) {
-            $selectedDnsServer = $liveDCs[0].HostName
-            Write-Verbose "DNS残骸チェック用のDNSサーバーとして [$selectedDnsServer] を使用します"
+        # 稼働DCをDNSサーバーとして使う。ゾーンと同じドメインのDCを優先する。
+        function Select-DnsServer([string]$Zone) {
+            $match = $liveDCs | Where-Object { $_.Domain -eq $Zone } | Select-Object -First 1
+            if (-not $match) { $match = $liveDCs | Select-Object -First 1 }
+            $match.HostName
         }
 
-        if ($selectedDnsServer) {
-            $suspectDCs = $results | Where-Object { $_.Category -eq 'DC-Metadata' -and $_.Confidence -eq 'High' -and $_.Name }
+        $suspectDCs = @($results | Where-Object { $_.Category -eq 'DC-Metadata' -and $_.Confidence -eq 'High' -and $_.Name })
+        if ($liveDCs.Count -eq 0) {
+            Write-Warning "稼働DCが見つからないため、DNSチェックをスキップします"
+            $failures.Add('DNSレコード: 稼働DCが見つからないため未確認')
+        } elseif ($suspectDCs.Count -gt 0 -and -not (Get-Command Get-DnsServerResourceRecord -ErrorAction SilentlyContinue)) {
+            $failures.Add('DNSレコード: DnsServer モジュールが無いため未確認')
+        } elseif ($suspectDCs.Count -gt 0) {
+            $forestRoot = $forest.RootDomain
+            $msdcsServer = Select-DnsServer $forestRoot
+            $msdcsRead = Read-Directory "DNSゾーン _msdcs.$forestRoot ($msdcsServer)" {
+                Get-DnsServerResourceRecord -ComputerName $msdcsServer -ZoneName "_msdcs.$forestRoot" -ErrorAction Stop
+            }
             foreach ($dc in $suspectDCs) {
                 $hostFqdn = $dc.Name
-                if (-not $hostFqdn) { continue }
-                $dnsRecords = @()
-                try {
-                    $zoneName = $hostFqdn.Split('.',2)[1]
-                    $hostName = $hostFqdn.Split('.',2)[0]
-                    if ($zoneName -and $hostName) {
-                        $dnsRecords += Get-DnsServerResourceRecord -ComputerName $selectedDnsServer -ZoneName $zoneName -Name $hostName -ErrorAction SilentlyContinue
+                $hostName, $zoneName = $hostFqdn -split '\.', 2
+                $dnsServer = $msdcsServer
+                # RecordData は CIM オブジェクトなので、種類ごとの名前の列を比べる。
+                $dnsRecords = @($msdcsRead.Items | Where-Object {
+                    $data = $_.RecordData
+                    @($data.HostNameAlias, $data.DomainName, $data.NameServer | Where-Object { $_ } |
+                        ForEach-Object { ([string]$_).TrimEnd('.') }) -contains $hostFqdn
+                })
+                if ($zoneName) {
+                    $hostServer = Select-DnsServer $zoneName
+                    $hostRead = Read-Directory "DNSレコード $hostFqdn ($hostServer)" {
+                        try { Get-DnsServerResourceRecord -ComputerName $hostServer -ZoneName $zoneName -Name $hostName -ErrorAction Stop }
+                        catch {
+                            # 9714 = レコードが存在しない。それ以外は確認できていない。
+                            if ($_.FullyQualifiedErrorId -notmatch '^WIN32 9714\b') { throw }
+                        }
                     }
-                } catch {
-                    Write-Verbose "DNSレコード取得エラー (ホストレコード): $_"
+                    if ($hostRead.Items.Count -gt 0) { $dnsServer = $hostServer; $dnsRecords += $hostRead.Items }
                 }
 
-                $forestRoot = (Get-ADForest).RootDomain
-                $msdcsZone = "_msdcs.$forestRoot"
-                try {
-                    $dnsRecords += Get-DnsServerResourceRecord -ComputerName $selectedDnsServer -ZoneName $msdcsZone -ErrorAction SilentlyContinue |
-                        Where-Object { $_.RecordData -match [regex]::Escape($hostFqdn) }
-                } catch {
-                    Write-Verbose "DNSレコード取得エラー (_msdcs): $_"
-                }
-
-                if ($dnsRecords -and $dnsRecords.Count -gt 0) {
+                if ($dnsRecords.Count -gt 0) {
                     $results.Add([pscustomobject]@{
-                        Category='Stale-DC-DNS'; Name=$hostFqdn; DN="DNS:$selectedDnsServer";
+                        Category='Stale-DC-DNS'; Name=$hostFqdn; DN="DNS:$dnsServer";
                         Detail="降格済み疑いのDC [$hostFqdn] のレコードがDNSに残っている可能性";
                         LastSeen=$null; Confidence='High';
                         RecommendedAction='DNSのA/SRV/CNAMEを手動で確認・掃除'
                     })
                 }
             }
-        } else {
-            Write-Warning "稼働DCが見つからないため、DNSチェックをスキップします"
         }
     }
 
@@ -186,37 +230,47 @@ function Invoke-ADStaleInventory {
 
         # 5-0. 収集
         $sitesBase = "CN=Sites,$configNC"
-        $allSites = Get-ADObject -SearchBase $sitesBase -LDAPFilter '(objectClass=site)' -Properties distinguishedName,name -ErrorAction SilentlyContinue
+        $siteRead = Read-Directory 'サイトの一覧' {
+            Get-ADObject -SearchBase $sitesBase -LDAPFilter '(objectClass=site)' -Properties distinguishedName,name -ErrorAction Stop
+        }
+        $allSites = @($siteRead.Items)
 
         $siteMap = @{}
         foreach ($s in $allSites) { $siteMap[$s.DistinguishedName] = $s }
 
-        $allSubnets = Get-ADObject -SearchBase "CN=Subnets,$sitesBase" -LDAPFilter '(objectClass=subnet)' -Properties name,siteObject,distinguishedName -ErrorAction SilentlyContinue
+        $subnetRead = Read-Directory 'サブネットの一覧' {
+            Get-ADObject -SearchBase "CN=Subnets,$sitesBase" -LDAPFilter '(objectClass=subnet)' -Properties name,siteObject,distinguishedName -ErrorAction Stop
+        }
+        $allSubnets = @($subnetRead.Items)
 
         $siteLinks = @()
+        $linksComplete = $true
         foreach ($t in @("IP","SMTP")) {
-            $path = "CN=$t,CN=Inter-Site Transports,$sitesBase"
-            $siteLinks += Get-ADObject -SearchBase $path -LDAPFilter '(objectClass=siteLink)' -Properties siteList,name,distinguishedName -ErrorAction SilentlyContinue
+            $linkRead = Read-Directory "サイトリンクの一覧 ($t)" {
+                Get-ADObject -SearchBase "CN=$t,CN=Inter-Site Transports,$sitesBase" -LDAPFilter '(objectClass=siteLink)' -Properties siteList,name,distinguishedName -ErrorAction Stop
+            }
+            if (-not $linkRead.Complete) { $linksComplete = $false }
+            $siteLinks += $linkRead.Items
         }
 
         # 5-1. 各サイトのサーバー数・サブネット数・リンク参照数
-        $siteReferencedSet = [System.Collections.Generic.HashSet[string]]::new()
+        $siteReferencedSet = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
         foreach ($lnk in $siteLinks) {
             if ($lnk.siteList) { foreach ($dn in @($lnk.siteList)) { [void]$siteReferencedSet.Add($dn) } }
         }
 
         foreach ($site in $allSites) {
-            $servers = @()
-            try {
-                $servers = Get-ADObject -SearchBase ("CN=Servers," + $site.DistinguishedName) -LDAPFilter '(objectClass=server)' -ErrorAction SilentlyContinue
-            } catch {}
-            $serverCount = ($servers | Measure-Object).Count
+            $serverRead = Read-Directory "サイト $($site.Name) のサーバー" {
+                Get-ADObject -SearchBase ("CN=Servers," + $site.DistinguishedName) -LDAPFilter '(objectClass=server)' -ErrorAction Stop
+            }
+            if (-not $serverRead.Complete) { continue }
+            $serverCount = $serverRead.Items.Count
 
-            $subnetCount = ($allSubnets | Where-Object { $_.siteObject -eq $site.DistinguishedName }).Count
+            $subnetCount = @($allSubnets | Where-Object { $_.siteObject -eq $site.DistinguishedName }).Count
             $linkCount = if ($siteReferencedSet.Contains($site.DistinguishedName)) { 1 } else { 0 }
 
             # パターン判定
-            if ($serverCount -eq 0 -and $subnetCount -eq 0 -and $linkCount -eq 0) {
+            if ($subnetRead.Complete -and $linksComplete -and $serverCount -eq 0 -and $subnetCount -eq 0 -and $linkCount -eq 0) {
                 $results.Add([pscustomobject]@{
                     Category='AD-Site'; Name=$site.Name; DN=$site.DistinguishedName;
                     Detail='サーバー/サブネット/サイトリンクいずれからも参照されない空サイト';
@@ -232,7 +286,7 @@ function Invoke-ADStaleInventory {
                     RecommendedAction='意図通りなら維持、不要ならサブネット統合/サイト削除を検討'
                 })
             }
-            elseif ($serverCount -gt 0 -and $subnetCount -eq 0) {
+            elseif ($subnetRead.Complete -and $serverCount -gt 0 -and $subnetCount -eq 0) {
                 $results.Add([pscustomobject]@{
                     Category='AD-Site'; Name=$site.Name; DN=$site.DistinguishedName;
                     Detail="サーバー有りだがサブネット未割当（クライアントのサイト判定が不安定）";
@@ -241,7 +295,7 @@ function Invoke-ADStaleInventory {
                 })
             }
 
-            if ($serverCount -gt 0 -and $linkCount -eq 0 -and $allSites.Count -gt 1) {
+            if ($linksComplete -and $serverCount -gt 0 -and $linkCount -eq 0 -and $allSites.Count -gt 1) {
                 $results.Add([pscustomobject]@{
                     Category='AD-Site'; Name=$site.Name; DN=$site.DistinguishedName;
                     Detail="複数サイト構成なのにサイトリンクに未参加（レプリケーション経路が無い可能性）";
@@ -252,20 +306,16 @@ function Invoke-ADStaleInventory {
         }
 
         # 5-2. サブネットの不整合・重複/オーバーラップ
-        function ConvertTo-IPv4Int([string]$ip) {
-            $p = $ip.Split('.'); if ($p.Count -ne 4) { return $null }
-            try { [uint32]($p[0] -shl 24 -bor ($p[1] -shl 16) -bor ($p[2] -shl 8) -bor $p[3]) } catch { return $null }
-        }
-        function Parse-CIDR([string]$cidr) {
-            $parts = $cidr -split '/'
-            if ($parts.Count -ne 2) { return $null }
-            $ipInt = ConvertTo-IPv4Int $parts[0]; if ($null -eq $ipInt) { return $null }
-            $prefix = [int]$parts[1]; if ($prefix -lt 0 -or $prefix -gt 32) { return $null }
-            $mask = if ($prefix -eq 0) { [uint32]0 } else { [uint32]0xFFFFFFFF -shl (32 - $prefix) }
-            $network = $ipInt -band $mask
-            $lower = $network
-            $upper = [uint32]($network -bor ([uint32]0xFFFFFFFF -bxor $mask))
-            [pscustomobject]@{ CIDR=$cidr; Prefix=$prefix; Mask=$mask; Net=$network; Lower=$lower; Upper=$upper }
+        function ConvertFrom-Cidr([string]$cidr) {
+            if ($cidr -notmatch '^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})/(\d{1,2})$') { return $null }
+            $octets = @([long]$Matches[1], [long]$Matches[2], [long]$Matches[3], [long]$Matches[4])
+            $prefix = [int]$Matches[5]
+            if ($prefix -gt 32 -or @($octets | Where-Object { $_ -gt 255 }).Count -gt 0) { return $null }
+            # 符号付き32ビットでは 128.0.0.0 以上が負になるため、64ビットで計算する。
+            $address = (($octets[0] * 256 + $octets[1]) * 256 + $octets[2]) * 256 + $octets[3]
+            $size = [long][math]::Pow(2, 32 - $prefix)
+            $lower = $address - ($address % $size)
+            [pscustomobject]@{ CIDR=$cidr; Prefix=$prefix; Lower=$lower; Upper=$lower + $size - 1 }
         }
 
         # サブネット整合性
@@ -280,7 +330,7 @@ function Invoke-ADStaleInventory {
                 })
                 continue
             }
-            if (-not $siteMap.ContainsKey($snSite)) {
+            if ($siteRead.Complete -and -not $siteMap.ContainsKey($snSite)) {
                 $results.Add([pscustomobject]@{
                     Category='AD-Subnet'; Name=$sn.Name; DN=$sn.DistinguishedName;
                     Detail='存在しないサイトを参照しているサブネット';
@@ -294,7 +344,7 @@ function Invoke-ADStaleInventory {
         $rangeItems = @()
         foreach ($sn in $allSubnets) {
             $cidr = $sn.Name
-            $r = Parse-CIDR $cidr
+            $r = ConvertFrom-Cidr $cidr
             if ($null -ne $r) {
                 $rangeItems += [pscustomobject]@{
                     SubnetDN=$sn.DistinguishedName; SiteDN=$sn.siteObject; CIDR=$r.CIDR;
@@ -334,9 +384,9 @@ function Invoke-ADStaleInventory {
                         Category='AD-Subnet';
                         Name="$($a.CIDR) ↔ $($b.CIDR)";
                         DN="$($a.SubnetDN) | $($b.SubnetDN)";
-                        Detail='サブネット範囲がオーバーラップ（サイト判定が不安定になります）';
-                        LastSeen=$null; Confidence='High';
-                        RecommendedAction='CIDRを見直し、重複/包含関係を解消'
+                        Detail='一方のサブネットがもう一方を含む（広い範囲を既定、狭い範囲を例外とする構成なら正常）';
+                        LastSeen=$null; Confidence='Low';
+                        RecommendedAction='意図した構成か、割当サイトを確認'
                     })
                 }
             }
@@ -347,7 +397,8 @@ function Invoke-ADStaleInventory {
             $sitesInLink = @()
             if ($lnk.siteList) { $sitesInLink = @($lnk.siteList) }
             $count = $sitesInLink.Count
-            if ($count -lt 2) {
+            # サイトが1つだけのフォレストでは、既定のリンクに1サイトしか無いのが正常。
+            if ($count -lt 2 -and -not ($siteRead.Complete -and $allSites.Count -le 1)) {
                 $results.Add([pscustomobject]@{
                     Category='AD-SiteLink'; Name=$lnk.Name; DN=$lnk.DistinguishedName;
                     Detail='リンクに含まれるサイトが2つ未満（レプリケーション経路として無効）';
@@ -356,7 +407,7 @@ function Invoke-ADStaleInventory {
                 })
             }
             foreach ($sdn in $sitesInLink) {
-                if (-not $siteMap.ContainsKey($sdn)) {
+                if ($siteRead.Complete -and -not $siteMap.ContainsKey($sdn)) {
                     $results.Add([pscustomobject]@{
                         Category='AD-SiteLink'; Name=$lnk.Name; DN=$lnk.DistinguishedName;
                         Detail="存在しないサイト [$sdn] を参照しているサイトリンク";
@@ -377,15 +428,29 @@ function Invoke-ADStaleInventory {
     if ($OutputPath) {
         if (-not (Test-Path $OutputPath)) { New-Item -ItemType Directory -Path $OutputPath | Out-Null }
         $timestamp = $now.ToString('yyyyMMdd-HHmmss')
-        $final | Export-Csv (Join-Path $OutputPath "AD-StaleInventory-$timestamp.csv") -NoTypeInformation -Encoding UTF8
+        # 名前が "=1+1" のような文字列だと、Excelで開いたときに数式として実行されるため ' を付ける。
+        $rows = @($final | ForEach-Object {
+            $copy = $_ | Select-Object *
+            foreach ($property in $copy.PSObject.Properties) {
+                if ($property.Value -is [string] -and $property.Value -match '^\s*[=+\-@]') { $property.Value = "'" + $property.Value }
+            }
+            $copy
+        })
+        $rows | Export-Csv (Join-Path $OutputPath "AD-StaleInventory-$timestamp.csv") -NoTypeInformation -Encoding UTF8
 
         $byCats = @('DC-Metadata','Stale-Computer','Stale-User','Stale-DC-DNS','AD-Site','AD-Subnet','AD-SiteLink')
         foreach ($cat in $byCats) {
-            $final | Where-Object { $_.Category -eq $cat } |
+            $rows | Where-Object { $_.Category -eq $cat } |
                 Export-Csv (Join-Path $OutputPath "AD-StaleInventory-$cat-$timestamp.csv") -NoTypeInformation -Encoding UTF8
+        }
+        if ($failures.Count -gt 0) {
+            $failures | Set-Content (Join-Path $OutputPath "AD-StaleInventory-$timestamp-INCOMPLETE.txt") -Encoding UTF8
         }
         Write-Host "[INFO] CSVを書き出しました: $OutputPath" -ForegroundColor Green
     }
+
+    foreach ($failure in $failures) { Write-Warning "読み取れませんでした: $failure" }
+    $script:ReadFailureCount = $failures.Count
 
     return $final
 }
@@ -424,7 +489,7 @@ $params = @{
 
 if ($OutputPath) { $params['OutputPath'] = $OutputPath }
 
-$result = Invoke-ADStaleInventory @params
+$result = @(Invoke-ADStaleInventory @params)
 
 # コンソールに結果サマリーを表示
 Write-Host "`n===== 検出結果サマリー =====" -ForegroundColor Yellow
@@ -445,7 +510,11 @@ foreach ($g in ($groupByConfidence | Sort-Object Name)) {
     Write-Host "  $($g.Name): $($g.Count) 件" -ForegroundColor $color
 }
 
-Write-Host "`n[完了] 全 $($result.Count) 件の問題候補を検出しました。" -ForegroundColor Green
+if ($script:ReadFailureCount -gt 0) {
+    Write-Host "`n[未完了] $($result.Count) 件の問題候補を検出しましたが、読み取れなかった項目が $($script:ReadFailureCount) 件あります。" -ForegroundColor Red
+} else {
+    Write-Host "`n[完了] 全 $($result.Count) 件の問題候補を検出しました。" -ForegroundColor Green
+}
 if ($OutputPath) {
     Write-Host "[INFO] 詳細はCSVファイルをご確認ください: $OutputPath" -ForegroundColor Cyan
 } else {
@@ -453,4 +522,7 @@ if ($OutputPath) {
 }
 
 # 結果をオブジェクトとして返す（必要に応じてパイプライン処理可能）
-return $result
+$result
+if ($script:ReadFailureCount -gt 0) {
+    Write-Error "棚卸しは未完了です。読み取れなかった項目が $($script:ReadFailureCount) 件あります。0件の分類を「問題なし」と読まないでください。"
+}

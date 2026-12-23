@@ -351,12 +351,17 @@
       "path": "ActiveDirectory/Invoke-ADStaleInventory/Invoke-ADStaleInventory.ps1",
       "runbook": "ActiveDirectory/Invoke-ADStaleInventory/README.md",
       "effect": "read-only",
-      "status": "legacy-unverified",
+      "status": "experimental",
       "permissions": "Not independently verified. Read runbook and verify least privilege for the target service.",
       "dependencies": [],
-      "tests": [],
+      "tests": [
+        "tests/test_ad_stale_inventory.py",
+        "tests/pwsh_stub.py"
+      ],
       "sources": [],
-      "evidence": []
+      "evidence": [
+        "docs/evidence/invoke-ad-stale-inventory-offline.json"
+      ]
     },
     {
       "id": "new-graph-readonly-app",
