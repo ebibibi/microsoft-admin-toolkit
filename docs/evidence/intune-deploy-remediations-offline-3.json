@@ -1,0 +1,21 @@
+{
+  "entry_id": "intune-deploy-remediations",
+  "date": "2026-12-23",
+  "scope": "offline",
+  "outcome": "passed",
+  "artifacts": {
+    "Intune/tools/deploy_remediations.py": "ddadc7d0717d787e5ee43d30c01bf7fd5533a4f90e6189b71e197b24619843a3",
+    "Intune/Remediations/README.md": "ccf72b08fa324b5ab01f3e135a323380cb23abfdeaf3c7e072b54893a2b2c8ef",
+    "Intune/Remediations/remediations.json": "f84d969820398a8a801427ba6ed73f505088f4a09dc884afb77a36e05f2f1a45",
+    "Intune/tools/graph_client.py": "fb6d626c7c47f6316357e0a3893080bab191ffc573d05ea52719e35a56ee7e43",
+    "tests/test_intune_remediations.py": "b63e8d6b62b863a1dedf9b4e8f7ed7c404f5c09f076373b66bb340a19c2f0176",
+    "tests/test_intune_graph_client.py": "472efea0956e5a76392f775dcc1178dd13145b5b2ebdb6e1beb77935ad71e411"
+  },
+  "runtime": "Ubuntu 22.04.5, Python 3.10.12. HTTP requests were replaced by a fake Graph.",
+  "procedure": "Run python3 -m unittest tests.test_intune_graph_client tests.test_intune_win32_app tests.test_intune_remediations against the previous revision, then against this one.",
+  "expected": "Unknown folder names fail before any request. Every page is read. HTTP 429 is retried after Retry-After. Replaced assignments are printed first. The token is only sent to Microsoft Graph.",
+  "observed": "Previous revision: 6 of 7 cases in tests.test_intune_graph_client failed. This revision: all cases in the three modules passed.",
+  "limitations": [
+    "No tenant was contacted. Real throttling, paging and permissions are untested."
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "entry_id": "intune-win32-app-deploy",
+  "date": "2026-12-23",
+  "scope": "offline",
+  "outcome": "passed",
+  "artifacts": {
+    "Intune/tools/deploy_win32_app.py": "d27dce1dd0f0add2c7d2024f746f547ad78d9ed4ca94e8b2b01bada022b865ff",
+    "Intune/Win32Apps/README.md": "5f9f03a2ef680e88d4d135ad90d16340ddf368220f5a14035c3a7cbd7450608f",
+    "Intune/Win32Apps/CloudflareOneClient/app.json": "7a81ab09efab8ed3ba2dfaf69af77bc8df9a8962fa70a19576d6e399048daed7",
+    "Intune/tools/graph_client.py": "fb6d626c7c47f6316357e0a3893080bab191ffc573d05ea52719e35a56ee7e43",
+    "tests/test_intune_win32_app.py": "d40c0ded14165417ef677b2b2cc920b7ffc8712d8ce7b2db22b6c00ebc130bee",
+    "tests/test_intune_graph_client.py": "472efea0956e5a76392f775dcc1178dd13145b5b2ebdb6e1beb77935ad71e411"
+  },
+  "runtime": "Ubuntu 22.04.5, Python 3.10.12. HTTP requests were replaced by a fake Graph.",
+  "procedure": "Run python3 -m unittest tests.test_intune_graph_client tests.test_intune_win32_app tests.test_intune_remediations against the previous revision, then against this one.",
+  "expected": "Unknown folder names fail before any request. Every page is read. HTTP 429 is retried after Retry-After. Replaced assignments are printed first. The token is only sent to Microsoft Graph.",
+  "observed": "Previous revision: 6 of 7 cases in tests.test_intune_graph_client failed. This revision: all cases in the three modules passed.",
+  "limitations": [
+    "No tenant was contacted. Real throttling, paging, upload and permissions are untested.",
+    "The earlier production record applies to the previous revision."
+  ]
+}

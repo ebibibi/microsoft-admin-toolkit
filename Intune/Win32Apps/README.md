@@ -13,6 +13,8 @@ python3 Intune/tools/deploy_win32_app.py Intune/Win32Apps/<App>/app.json \
 - `{{KEY}}` placeholders in the command lines are filled from `--param` (for example a tenant-specific team name). Values containing double quotes are rejected.
 - `--dry-run` builds and decrypts the package as a self-check and prints the request bodies. It does not call Graph.
 - Re-running with the same displayName updates the app and uploads a new content version.
+- Assigning replaces every existing assignment of the app. The previous assignments are printed first.
+- Throttled requests (HTTP 429) are retried after the time Graph asks for.
 
 ## Apps
 

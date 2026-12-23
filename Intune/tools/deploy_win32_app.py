@@ -16,6 +16,9 @@ Content format (what IntuneWinAppUtil produces and Intune decrypts):
   plaintext = ZIP of the source folder
   encrypted = HMAC-SHA256(macKey, iv || ciphertext) || iv || AES-256-CBC-PKCS7(plaintext)
   fileEncryptionInfo carries encryptionKey, macKey, iv, mac and SHA-256(plaintext).
+
+The assign action replaces every existing assignment. The previous ones are
+printed first.
 """
 from __future__ import annotations
 
@@ -28,7 +31,6 @@ import json
 import os
 import sys
 import time
-import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
@@ -37,7 +39,8 @@ from pathlib import Path
 from cryptography.hazmat.primitives import padding
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
-GRAPH = "https://graph.microsoft.com/beta"
+from graph_client import Graph
+
 BLOCK = 6 * 1024 * 1024
 DETECTION_TYPES = {"file", "msi"}
 
@@ -200,35 +203,17 @@ def build_assignment_body(group_id: str, intent: str) -> dict:
 
 # ---------- Graph / storage ----------
 
-class Graph:
-    def __init__(self, token: str):
-        self.token = token
-
-    def call(self, method: str, path: str, body: dict | None = None) -> dict:
-        req = urllib.request.Request(
-            f"{GRAPH}/{path}", method=method,
-            data=json.dumps(body).encode() if body is not None else None,
-            headers={"Authorization": f"Bearer {self.token}", "Content-Type": "application/json"},
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=120) as res:
-                raw = res.read()
-        except urllib.error.HTTPError as err:
-            detail = err.read().decode(errors="replace")[:500]
-            raise RuntimeError(f"{method} {path} -> {err.code}: {detail}") from err
-        return json.loads(raw) if raw else {}
-
-    def wait_state(self, path: str, want: str, timeout: int = 900) -> dict:
-        end = time.time() + timeout
-        while time.time() < end:
-            f = self.call("GET", path)
-            state = f.get("uploadState", "")
-            if state == want:
-                return f
-            if state.endswith("Failed") or state.endswith("TimedOut"):
-                raise RuntimeError(f"{path}: {state}")
-            time.sleep(5)
-        raise TimeoutError(f"{path}: still not {want}")
+def wait_state(graph: Graph, path: str, want: str, timeout: int = 900) -> dict:
+    end = time.time() + timeout
+    while time.time() < end:
+        f = graph.call("GET", path)
+        state = f.get("uploadState", "")
+        if state == want:
+            return f
+        if state.endswith("Failed") or state.endswith("TimedOut"):
+            raise RuntimeError(f"{path}: {state}")
+        time.sleep(5)
+    raise TimeoutError(f"{path}: still not {want}")
 
 
 def put_blob(sas: str, data: bytes) -> None:
@@ -291,12 +276,13 @@ def main(argv: list[str]) -> int:
         return 2
     g = Graph(token)
     quoted = urllib.parse.quote(f"displayName eq '{app['displayName'].replace(chr(39), chr(39) * 2)}'")
-    found = [a for a in g.call("GET", f"deviceAppManagement/mobileApps?$filter={quoted}").get("value", [])
+    found = [a for a in g.get_all(f"deviceAppManagement/mobileApps?$filter={quoted}")
              if a.get("@odata.type") == "#microsoft.graph.win32LobApp"]
     if len(found) > 1:
         raise RuntimeError("more than one win32LobApp with this displayName")
     if found:
         app_id = found[0]["id"]
+        g.show_replaced_assignments(f"deviceAppManagement/mobileApps/{app_id}")
         g.call("PATCH", f"deviceAppManagement/mobileApps/{app_id}", body)
         action = "updated"
     else:
@@ -309,10 +295,10 @@ def main(argv: list[str]) -> int:
         "size": len(plain), "sizeEncrypted": len(blob), "manifest": None, "isDependency": False,
     })
     fpath = f"{base}/{cv}/files/{f['id']}"
-    f = g.wait_state(fpath, "azureStorageUriRequestSuccess")
+    f = wait_state(g, fpath, "azureStorageUriRequestSuccess")
     put_blob(f["azureStorageUri"], blob)
     g.call("POST", f"{fpath}/commit", {"fileEncryptionInfo": info})
-    g.wait_state(fpath, "commitFileSuccess")
+    wait_state(g, fpath, "commitFileSuccess")
     g.call("PATCH", f"deviceAppManagement/mobileApps/{app_id}",
            {"@odata.type": "#microsoft.graph.win32LobApp", "committedContentVersion": cv})
     g.call("POST", f"deviceAppManagement/mobileApps/{app_id}/assign", assignment)
