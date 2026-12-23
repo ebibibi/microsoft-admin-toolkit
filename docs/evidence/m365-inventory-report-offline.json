@@ -1,0 +1,21 @@
+{
+  "entry_id": "generate-m365inventoryreport",
+  "date": "2026-12-23",
+  "scope": "offline",
+  "outcome": "passed",
+  "artifacts": {
+    "All/Generate-M365InventoryReport.ps1": "196d9fbec179b4f57c2a0ed2e3d72cc4290bbd655d390818e67e959ace4216ac",
+    "All/README.md": "0b8d0613dbb95f7f4d0078ff2b6b199adbf3ac84ee5975d390112fcb46e0c810",
+    "tests/test_m365_inventory_report.py": "9b105e5d1fcc814ec39310d95f766923b72150faad3d0f226f061caebdf6c855",
+    "tests/pwsh_stub.py": "2973878abaec540ee1b101f8d28bc47eb1a2d93036e5ccf6765677b5d794072b"
+  },
+  "runtime": "Ubuntu 22.04.5, PowerShell 7.7.1, Python 3.10.12. Service modules were replaced by stub modules; ImportExcel was absent.",
+  "procedure": "Run python3 -m unittest tests.test_m365_inventory_report against the previous revision, then against this one.",
+  "expected": "A failed query is listed in an INCOMPLETE file and the run ends with an error while the readable data is exported. One unreadable member does not affect others. All owner pages are read. Column and file names are unchanged. Setup reports a failed sign-in. Text that a spreadsheet would run as a formula is prefixed with an apostrophe.",
+  "observed": "Previous revision: 5 of 6 cases failed; one unreadable member removed every later member of the team. This revision: all 6 cases passed.",
+  "limitations": [
+    "No tenant was contacted. Sign-in, permissions, throttling and real cmdlet error behaviour are untested.",
+    "The Excel output path was not exercised.",
+    "The earlier production record covers a previous revision and is now historical."
+  ]
+}

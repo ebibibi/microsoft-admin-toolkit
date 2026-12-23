@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Generates an inventory report of Microsoft 365 objects (Users, Guests, Groups, Teams, Team Members / Owners,
     Distribution Groups, Shared Mailboxes, etc.) for clean-up review.
@@ -8,6 +8,8 @@
     • Collects directory / EXO data with Microsoft.Graph SDK and Exchange Online V3 cmdlets  
     • Exports to a single Excel workbook (requires ImportExcel); if ImportExcel is absent, falls back to multiple CSV files  
     • Creates ./output folder with a timestamped report and execution log
+    • If a query fails, exports what could be read, lists the gaps in
+      M365-Inventory-<timestamp>-INCOMPLETE.txt and ends with an error
 
 .NOTES
     Run after executing Setup-InventoryReportPrereqs.ps1 at least once to ensure modules / consent.
@@ -28,6 +30,8 @@ $OutputDir  = Join-Path $PSScriptRoot 'output'
 $LogPath    = Join-Path $OutputDir  "Run_$ReportDate.log"
 $UsingExcel = $false
 $ExcelPath  = Join-Path $OutputDir  "M365-Inventory-$ReportDate.xlsx"
+$IncompletePath = Join-Path $OutputDir "M365-Inventory-$ReportDate-INCOMPLETE.txt"
+$Failures   = New-Object System.Collections.Generic.List[string]
 #endregion
 
 #region ── Helper
@@ -37,6 +41,13 @@ function Log {
     $line  = "[$stamp][$Level] $Message"
     Write-Host $line
     Add-Content -Path $LogPath -Value $line
+}
+
+# An empty sheet must not be mistaken for "none found", so every failed query is kept for the end of the run.
+function Add-Failure {
+    param([string]$Message)
+    $Failures.Add($Message)
+    Log $Message 'ERR'
 }
 #endregion
 
@@ -72,7 +83,7 @@ try {
         # デバイスコード認証で接続（GUI環境がなくても動作する）
         Connect-MgGraph -NoWelcome -Scopes $Scopes -UseDeviceCode
     }
-    Log "Connected to Graph as $((Get-MgContext).Account)"
+    Log "Connected to Graph as $((Get-MgContext).Account) (tenant $((Get-MgContext).TenantId))"
 } catch {
     Log "Graph connection failed: $($_.Exception.Message)" 'ERR'
     throw
@@ -111,7 +122,7 @@ function Get-Users {
             Select-Object id,displayName,mail,userPrincipalName,accountEnabled,
                           @{N='ProxyAddresses';E={($_.ProxyAddresses -join ';')}}
     } catch {
-        Log "Failed to get users: $($_.Exception.Message)" 'WARN'
+        Add-Failure "Users: $($_.Exception.Message)"
         @()
     }
 }
@@ -123,13 +134,13 @@ function Get-Guests {
             Select-Object id,displayName,mail,userPrincipalName,externalUserState,
                           @{N='ProxyAddresses';E={($_.ProxyAddresses -join ';')}}
     } catch {
-        Log "Failed to get guests: $($_.Exception.Message)" 'WARN'
+        Add-Failure "Guests: $($_.Exception.Message)"
         @()
     }
 }
 
 function Get-Groups {
-    Log 'Collecting Groups (non-Team)...'
+    Log 'Collecting Groups...'
     try {
         # Get all groups - resourceProvisioningOptions may not be available in all environments
         $allGroups = Get-MgGroup -All -Property 'id,displayName,mail,mailEnabled,mailNickname,proxyAddresses,groupTypes,createdDateTime'
@@ -138,16 +149,21 @@ function Get-Groups {
                       @{N='ProxyAddresses';E={($_.ProxyAddresses -join ';')}},
                       createdDateTime
     } catch {
-        Log "Failed to get groups: $($_.Exception.Message)" 'WARN'
+        Add-Failure "Groups: $($_.Exception.Message)"
         @()
     }
 }
 
 function Get-Teams {
     Log 'Collecting Teams...'
-    Get-MgGroup -All -Filter "resourceProvisioningOptions/Any(x:x eq 'Team')" -Property 'id,displayName,mail,visibility,createdDateTime,proxyAddresses' |
-        Select-Object id,displayName,mail,visibility,createdDateTime,
-                      @{N='ProxyAddresses';E={($_.ProxyAddresses -join ';')}}
+    try {
+        Get-MgGroup -All -Filter "resourceProvisioningOptions/Any(x:x eq 'Team')" -Property 'id,displayName,mail,visibility,createdDateTime,proxyAddresses' |
+            Select-Object id,displayName,mail,visibility,createdDateTime,
+                          @{N='ProxyAddresses';E={($_.ProxyAddresses -join ';')}}
+    } catch {
+        Add-Failure "Teams: $($_.Exception.Message)"
+        @()
+    }
 }
 
 function Get-TeamMembers {
@@ -164,38 +180,34 @@ function Get-TeamMembers {
         Log "   Members for Team $tid"
         try {
             $members = Get-MgGroupMember -GroupId $tid -All
-            foreach ($member in $members) {
-                # Get full user details
+        } catch {
+            Add-Failure "TeamMembers of ${tid}: $($_.Exception.Message)"
+            continue
+        }
+        foreach ($member in $members) {
+            $row = [PSCustomObject]@{
+                ParentTeamId = $tid
+                ParentTeamName = $teamName
+                MemberId = $member.Id
+                MemberDisplayName = $member.AdditionalProperties['displayName']
+                MemberUPN = ''
+                MemberEmail = ''
+                MemberType = 'Group/Other'
+            }
+            if ($member.AdditionalProperties['@odata.type'] -eq '#microsoft.graph.user') {
+                $row.MemberType = ''
                 try {
-                    if ($member.AdditionalProperties['@odata.type'] -eq '#microsoft.graph.user') {
-                        $userDetails = Get-MgUser -UserId $member.Id -Property 'displayName,userPrincipalName,mail,userType' -ErrorAction SilentlyContinue
-                        $results += [PSCustomObject]@{
-                            ParentTeamId = $tid
-                            ParentTeamName = $teamName
-                            MemberId = $member.Id
-                            MemberDisplayName = $userDetails.DisplayName
-                            MemberUPN = $userDetails.UserPrincipalName
-                            MemberEmail = $userDetails.Mail
-                            MemberType = $userDetails.UserType
-                        }
-                    } else {
-                        # For non-user members (groups, etc.)
-                        $results += [PSCustomObject]@{
-                            ParentTeamId = $tid
-                            ParentTeamName = $teamName
-                            MemberId = $member.Id
-                            MemberDisplayName = $member.AdditionalProperties['displayName']
-                            MemberUPN = ''
-                            MemberEmail = ''
-                            MemberType = 'Group/Other'
-                        }
-                    }
+                    # Get full user details
+                    $userDetails = Get-MgUser -UserId $member.Id -Property 'displayName,userPrincipalName,mail,userType' -ErrorAction Stop
+                    $row.MemberDisplayName = $userDetails.DisplayName
+                    $row.MemberUPN = $userDetails.UserPrincipalName
+                    $row.MemberEmail = $userDetails.Mail
+                    $row.MemberType = $userDetails.UserType
                 } catch {
-                    Log "Failed to get details for member ${member.Id}: $($_.Exception.Message)" 'WARN'
+                    Add-Failure "TeamMembers of ${tid}: details of $($member.Id): $($_.Exception.Message)"
                 }
             }
-        } catch {
-            Log "Failed to get members for ${tid}: $($_.Exception.Message)" 'WARN'
+            $results += $row
         }
     }
     $results
@@ -214,26 +226,35 @@ function Get-TeamOwners {
         $teamName = $teamLookup[$tid]
         Log "   Owners for Team $tid"
         try {
-            $owners = Get-MgGroupOwner -GroupId $tid
-            foreach ($owner in $owners) {
-                # Get full user details
+            $owners = Get-MgGroupOwner -GroupId $tid -All
+        } catch {
+            Add-Failure "TeamOwners of ${tid}: $($_.Exception.Message)"
+            continue
+        }
+        foreach ($owner in $owners) {
+            $row = [PSCustomObject]@{
+                ParentTeamId = $tid
+                ParentTeamName = $teamName
+                OwnerId = $owner.Id
+                OwnerDisplayName = $owner.AdditionalProperties['displayName']
+                OwnerUPN = ''
+                OwnerEmail = ''
+                OwnerType = 'Group/Other'
+            }
+            if ($owner.AdditionalProperties['@odata.type'] -eq '#microsoft.graph.user') {
+                $row.OwnerType = ''
                 try {
-                    $userDetails = Get-MgUser -UserId $owner.Id -Property 'displayName,userPrincipalName,mail,userType' -ErrorAction SilentlyContinue
-                    $results += [PSCustomObject]@{
-                        ParentTeamId = $tid
-                        ParentTeamName = $teamName
-                        OwnerId = $owner.Id
-                        OwnerDisplayName = $userDetails.DisplayName
-                        OwnerUPN = $userDetails.UserPrincipalName
-                        OwnerEmail = $userDetails.Mail
-                        OwnerType = $userDetails.UserType
-                    }
+                    # Get full user details
+                    $userDetails = Get-MgUser -UserId $owner.Id -Property 'displayName,userPrincipalName,mail,userType' -ErrorAction Stop
+                    $row.OwnerDisplayName = $userDetails.DisplayName
+                    $row.OwnerUPN = $userDetails.UserPrincipalName
+                    $row.OwnerEmail = $userDetails.Mail
+                    $row.OwnerType = $userDetails.UserType
                 } catch {
-                    Log "Failed to get details for owner ${owner.Id}: $($_.Exception.Message)" 'WARN'
+                    Add-Failure "TeamOwners of ${tid}: details of $($owner.Id): $($_.Exception.Message)"
                 }
             }
-        } catch {
-            Log "Failed to get owners for ${tid}: $($_.Exception.Message)" 'WARN'
+            $results += $row
         }
     }
     $results
@@ -241,19 +262,29 @@ function Get-TeamOwners {
 
 function Get-SharedMailboxes {
     Log 'Collecting Shared Mailboxes...'
-    Get-ExoMailbox -RecipientTypeDetails SharedMailbox -ResultSize Unlimited |
-        Select-Object Guid,DisplayName,PrimarySmtpAddress,UserPrincipalName,
-                      @{N='ProxyAddresses';E={($_.EmailAddresses -join ';')}},
-                      @{N='LastLogonTime';E={$_.LastLogonTime}},
-                      @{N='TotalItemSize';E={$_.TotalItemSize}}
+    try {
+        Get-ExoMailbox -RecipientTypeDetails SharedMailbox -ResultSize Unlimited |
+            Select-Object Guid,DisplayName,PrimarySmtpAddress,UserPrincipalName,
+                          @{N='ProxyAddresses';E={($_.EmailAddresses -join ';')}},
+                          @{N='LastLogonTime';E={$_.LastLogonTime}},
+                          @{N='TotalItemSize';E={$_.TotalItemSize}}
+    } catch {
+        Add-Failure "SharedMailboxes: $($_.Exception.Message)"
+        @()
+    }
 }
 
 function Get-DistributionGroups {
     Log 'Collecting Distribution Groups...'
-    Get-ExoRecipient -RecipientTypeDetails MailUniversalDistributionGroup,MailUniversalSecurityGroup -ResultSize Unlimited |
-        Select-Object Guid,DisplayName,PrimarySmtpAddress,Alias,
-                      @{N='ProxyAddresses';E={($_.EmailAddresses -join ';')}},
-                      GroupType
+    try {
+        Get-ExoRecipient -RecipientTypeDetails MailUniversalDistributionGroup,MailUniversalSecurityGroup -ResultSize Unlimited |
+            Select-Object Guid,DisplayName,PrimarySmtpAddress,Alias,
+                          @{N='ProxyAddresses';E={($_.EmailAddresses -join ';')}},
+                          GroupType
+    } catch {
+        Add-Failure "DistributionGroups: $($_.Exception.Message)"
+        @()
+    }
 }
 
 function Get-DLMembers {
@@ -281,7 +312,7 @@ function Get-DLMembers {
                 }
             }
         } catch {
-            Log "Failed to get DL members for ${dl}: $($_.Exception.Message)" 'WARN'
+            Add-Failure "DLMembers of ${dl}: $($_.Exception.Message)"
         }
     }
     $results
@@ -318,7 +349,7 @@ function Get-SharedMailboxPermissions {
                 }
             }
         } catch {
-            Log "Failed to get FullAccess permissions for ${mbIdentity}: $($_.Exception.Message)" 'WARN'
+            Add-Failure "FullAccess permissions of ${mbIdentity}: $($_.Exception.Message)"
         }
         
         # Get SendAs permissions
@@ -338,7 +369,7 @@ function Get-SharedMailboxPermissions {
                 }
             }
         } catch {
-            Log "Failed to get SendAs permissions for ${mbIdentity}: $($_.Exception.Message)" 'WARN'
+            Add-Failure "SendAs permissions of ${mbIdentity}: $($_.Exception.Message)"
         }
         
         # Get SendOnBehalf permissions
@@ -358,7 +389,7 @@ function Get-SharedMailboxPermissions {
                 }
             }
         } catch {
-            Log "Failed to get SendOnBehalf permissions for ${mbIdentity}: $($_.Exception.Message)" 'WARN'
+            Add-Failure "SendOnBehalf permissions of ${mbIdentity}: $($_.Exception.Message)"
         }
     }
     
@@ -380,32 +411,41 @@ $DLMembers        = if ($DLs) { Get-DLMembers -DistributionGroups $DLs } else { 
 #endregion
 
 #region ── Export
+# Names come from users. Text such as "=1+1" would run as a formula when the report is opened in Excel.
+function Protect-SpreadsheetText {
+    process {
+        foreach ($property in $_.PSObject.Properties) {
+            if ($property.Value -is [string] -and $property.Value -match '^\s*[=+\-@]') { $property.Value = "'" + $property.Value }
+        }
+        $_
+    }
+}
 if ($UsingExcel) {
     Log 'Exporting to Excel...'
     $params = @{ Path = $ExcelPath; AutoSize = $true }
-    if ($Users -and @($Users).Count -gt 0)           { $Users           | Export-Excel @params -WorksheetName Users          -FreezeTopRow -TableName 'Users' }
-    if ($Guests -and @($Guests).Count -gt 0)          { $Guests          | Export-Excel @params -WorksheetName Guests         -FreezeTopRow -TableName 'Guests' }
-    if ($Groups -and @($Groups).Count -gt 0)          { $Groups          | Export-Excel @params -WorksheetName Groups         -FreezeTopRow -TableName 'Groups' }
-    if ($Teams -and @($Teams).Count -gt 0)           { $Teams           | Export-Excel @params -WorksheetName Teams          -FreezeTopRow -TableName 'Teams' }
-    if ($TeamMembers -and @($TeamMembers).Count -gt 0)     { $TeamMembers     | Export-Excel @params -WorksheetName TeamMembers    -FreezeTopRow -TableName 'TeamMembers' }
-    if ($TeamOwners -and @($TeamOwners).Count -gt 0)      { $TeamOwners      | Export-Excel @params -WorksheetName TeamOwners     -FreezeTopRow -TableName 'TeamOwners' }
-    if ($SharedMailboxes -and @($SharedMailboxes).Count -gt 0) { $SharedMailboxes | Export-Excel @params -WorksheetName SharedMailboxes -FreezeTopRow -TableName 'SharedMailboxes' }
-    if ($SharedMailboxPermissions -and @($SharedMailboxPermissions).Count -gt 0) { $SharedMailboxPermissions | Export-Excel @params -WorksheetName SharedMailboxPerms -FreezeTopRow -TableName 'SharedMailboxPerms' }
-    if ($DLs -and @($DLs).Count -gt 0)             { $DLs             | Export-Excel @params -WorksheetName DistributionGroups -FreezeTopRow -TableName 'DistributionGroups' }
-    if ($DLMembers -and @($DLMembers).Count -gt 0)       { $DLMembers       | Export-Excel @params -WorksheetName DLMembers      -FreezeTopRow -TableName 'DLMembers' }
+    if ($Users -and @($Users).Count -gt 0)           { $Users           | Protect-SpreadsheetText | Export-Excel @params -WorksheetName Users          -FreezeTopRow -TableName 'Users' }
+    if ($Guests -and @($Guests).Count -gt 0)          { $Guests          | Protect-SpreadsheetText | Export-Excel @params -WorksheetName Guests         -FreezeTopRow -TableName 'Guests' }
+    if ($Groups -and @($Groups).Count -gt 0)          { $Groups          | Protect-SpreadsheetText | Export-Excel @params -WorksheetName Groups         -FreezeTopRow -TableName 'Groups' }
+    if ($Teams -and @($Teams).Count -gt 0)           { $Teams           | Protect-SpreadsheetText | Export-Excel @params -WorksheetName Teams          -FreezeTopRow -TableName 'Teams' }
+    if ($TeamMembers -and @($TeamMembers).Count -gt 0)     { $TeamMembers     | Protect-SpreadsheetText | Export-Excel @params -WorksheetName TeamMembers    -FreezeTopRow -TableName 'TeamMembers' }
+    if ($TeamOwners -and @($TeamOwners).Count -gt 0)      { $TeamOwners      | Protect-SpreadsheetText | Export-Excel @params -WorksheetName TeamOwners     -FreezeTopRow -TableName 'TeamOwners' }
+    if ($SharedMailboxes -and @($SharedMailboxes).Count -gt 0) { $SharedMailboxes | Protect-SpreadsheetText | Export-Excel @params -WorksheetName SharedMailboxes -FreezeTopRow -TableName 'SharedMailboxes' }
+    if ($SharedMailboxPermissions -and @($SharedMailboxPermissions).Count -gt 0) { $SharedMailboxPermissions | Protect-SpreadsheetText | Export-Excel @params -WorksheetName SharedMailboxPerms -FreezeTopRow -TableName 'SharedMailboxPerms' }
+    if ($DLs -and @($DLs).Count -gt 0)             { $DLs             | Protect-SpreadsheetText | Export-Excel @params -WorksheetName DistributionGroups -FreezeTopRow -TableName 'DistributionGroups' }
+    if ($DLMembers -and @($DLMembers).Count -gt 0)       { $DLMembers       | Protect-SpreadsheetText | Export-Excel @params -WorksheetName DLMembers      -FreezeTopRow -TableName 'DLMembers' }
     Log "Excel report saved to $ExcelPath"
 } else {
     Log 'ImportExcel absent. Exporting to CSV files...'
-    $Users           | Export-Csv (Join-Path $OutputDir 'Users.csv')            -NoTypeInfo -Encoding UTF8
-    $Guests          | Export-Csv (Join-Path $OutputDir 'Guests.csv')           -NoTypeInfo -Encoding UTF8
-    $Groups          | Export-Csv (Join-Path $OutputDir 'Groups.csv')           -NoTypeInfo -Encoding UTF8
-    $Teams           | Export-Csv (Join-Path $OutputDir 'Teams.csv')            -NoTypeInfo -Encoding UTF8
-    $TeamMembers     | Export-Csv (Join-Path $OutputDir 'TeamMembers.csv')      -NoTypeInfo -Encoding UTF8
-    $TeamOwners      | Export-Csv (Join-Path $OutputDir 'TeamOwners.csv')       -NoTypeInfo -Encoding UTF8
-    $SharedMailboxes | Export-Csv (Join-Path $OutputDir 'SharedMailboxes.csv')  -NoTypeInfo -Encoding UTF8
-    $SharedMailboxPermissions | Export-Csv (Join-Path $OutputDir 'SharedMailboxPermissions.csv') -NoTypeInfo -Encoding UTF8
-    $DLs             | Export-Csv (Join-Path $OutputDir 'DistributionGroups.csv') -NoTypeInfo -Encoding UTF8
-    $DLMembers       | Export-Csv (Join-Path $OutputDir 'DLMembers.csv')        -NoTypeInfo -Encoding UTF8
+    $Users           | Protect-SpreadsheetText | Export-Csv (Join-Path $OutputDir 'Users.csv')            -NoTypeInfo -Encoding UTF8
+    $Guests          | Protect-SpreadsheetText | Export-Csv (Join-Path $OutputDir 'Guests.csv')           -NoTypeInfo -Encoding UTF8
+    $Groups          | Protect-SpreadsheetText | Export-Csv (Join-Path $OutputDir 'Groups.csv')           -NoTypeInfo -Encoding UTF8
+    $Teams           | Protect-SpreadsheetText | Export-Csv (Join-Path $OutputDir 'Teams.csv')            -NoTypeInfo -Encoding UTF8
+    $TeamMembers     | Protect-SpreadsheetText | Export-Csv (Join-Path $OutputDir 'TeamMembers.csv')      -NoTypeInfo -Encoding UTF8
+    $TeamOwners      | Protect-SpreadsheetText | Export-Csv (Join-Path $OutputDir 'TeamOwners.csv')       -NoTypeInfo -Encoding UTF8
+    $SharedMailboxes | Protect-SpreadsheetText | Export-Csv (Join-Path $OutputDir 'SharedMailboxes.csv')  -NoTypeInfo -Encoding UTF8
+    $SharedMailboxPermissions | Protect-SpreadsheetText | Export-Csv (Join-Path $OutputDir 'SharedMailboxPermissions.csv') -NoTypeInfo -Encoding UTF8
+    $DLs             | Protect-SpreadsheetText | Export-Csv (Join-Path $OutputDir 'DistributionGroups.csv') -NoTypeInfo -Encoding UTF8
+    $DLMembers       | Protect-SpreadsheetText | Export-Csv (Join-Path $OutputDir 'DLMembers.csv')        -NoTypeInfo -Encoding UTF8
     Log "CSV files created in $OutputDir"
 }
 #endregion
@@ -413,5 +453,10 @@ if ($UsingExcel) {
 #region ── Cleanup
 Disconnect-MgGraph
 Disconnect-ExchangeOnline -Confirm:$false
+if ($Failures.Count -gt 0) {
+    $Failures | Out-File -FilePath $IncompletePath -Encoding UTF8
+    Log "Report is incomplete: $($Failures.Count) queries failed. See $IncompletePath" 'ERR'
+    throw "The inventory report is incomplete ($($Failures.Count) failed queries). See $IncompletePath"
+}
 Log 'Inventory collection finished.'
 #endregion
