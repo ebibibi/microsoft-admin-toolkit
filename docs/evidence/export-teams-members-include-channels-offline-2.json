@@ -4,18 +4,17 @@
   "scope": "offline",
   "outcome": "passed",
   "artifacts": {
-    "Teams/Teamチャンネル一覧およびメンバーの一覧表示/Export-TeamsMembers_IncludeChannels.ps1": "a2734274921248fb1818ac1e04ac0e23ff74514a484e61a5692c5363fc16fb0b",
-    "Teams/Teamチャンネル一覧およびメンバーの一覧表示/README.md": "ef3420c3c63f11c7d44b6243c7bb29d274dd2aa6c1acb58e0904ac0b77d1ae2d",
+    "Teams/Teamチャンネル一覧およびメンバーの一覧表示/Export-TeamsMembers_IncludeChannels.ps1": "92fac5fac6978229f4ac2c2d2cf564cc4d7c8ee640f346a4593e9eb60bec2791",
+    "Teams/Teamチャンネル一覧およびメンバーの一覧表示/README.md": "2d81ecc10aad1b462e62d53c1816a750b8c67cd3c92ad1d8833424eb26df256c",
     "tests/test_export_teams_members_include_channels.py": "e9bb54112f15a6a676a5c0acdc83442d0aa9836ce22b5386d7b550a3b9395e97",
-    "tests/test_export_failures.py": "8fee8e4d1737eb1d24c77fa1d74911e47d086e41543cdfa61f333f79850e208c",
+    "tests/test_export_failures.py": "bc54aa868cdde870030ee60d3a798be2b5355b3fcf03a12a440d665ac6db3b18",
     "tests/pwsh_stub.py": "2973878abaec540ee1b101f8d28bc47eb1a2d93036e5ccf6765677b5d794072b"
   },
   "runtime": "Ubuntu 22.04.5, PowerShell 7.7.1, Python 3.10.12. Service modules were replaced by stub modules. Also Windows Server 2025, Windows PowerShell 5.1.26100.34029, ja-JP.",
   "procedure": "Run python3 -m unittest tests.test_export_failures and the existing Teams export tests against the previous revision, then against this one.",
-  "expected": "No report is written when the team list cannot be read. Unreadable cells are marked, other teams are exported and the run ends with an error. Complete exports keep their columns and values.",
-  "observed": "Previous revision: 6 of 7 cases in tests.test_export_failures failed. This revision: all cases in the three test modules passed. The two Teams scripts were also run with stub modules in Windows PowerShell 5.1.26100 (ja-JP): complete and partial exports were UTF-8 with BOM and Japanese team names were intact.",
+  "expected": "No report is written when the team list cannot be read. Unreadable cells are marked, other teams are exported and the run ends with an error. Complete exports keep their columns and values. Text that a spreadsheet would run as a formula is prefixed with an apostrophe.",
+  "observed": "Previous revision: 7 of 8 cases in tests.test_export_failures failed. This revision: all cases in the three test modules passed. The two Teams scripts were also run with stub modules in Windows PowerShell 5.1.26100 (ja-JP): complete and partial exports were UTF-8 with BOM and Japanese team names were intact.",
   "limitations": [
-    "No tenant was contacted. Sign-in, permissions, throttling and real cmdlet error behaviour are untested.",
-    "Values are exported as returned; text that a spreadsheet could read as a formula is not altered."
+    "No tenant was contacted. Sign-in, permissions, throttling and real cmdlet error behaviour are untested."
   ]
 }

@@ -20,7 +20,7 @@ function Connect-MicrosoftTeams { [CmdletBinding()] param([switch]$UseDeviceAuth
     if ($env:FAIL -eq 'connect') { Stop-Statement $PSCmdlet 'sign-in failed' } }
 function Get-Team { [CmdletBinding()] param()
     if ($env:FAIL -in 'connect', 'teams') { Stop-Statement $PSCmdlet 'teams unavailable' }
-    [pscustomobject]@{ GroupId = 'g1'; DisplayName = '営業部' }
+    [pscustomobject]@{ GroupId = 'g1'; DisplayName = $(if ($env:FAIL -eq 'formula') { '=1+1' } else { '営業部' }) }
     [pscustomobject]@{ GroupId = 'g2'; DisplayName = 'Second' } }
 function Get-TeamUser { [CmdletBinding()] param($GroupId, $Role)
     if ($env:FAIL -eq 'users' -and $GroupId -eq 'g1' -and $Role -eq 'Owner') { Stop-Statement $PSCmdlet 'users unavailable' }
@@ -98,6 +98,14 @@ class ExportFailureTest(unittest.TestCase):
                 result, rows = self.export(script, "")
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(rows[0]["Guests"], "Guest-g1@example.com")
+
+    def test_names_are_not_exported_as_formulas(self):
+        for script in (TEAMS, CHANNELS):
+            with self.subTest(script=script.name):
+                result, rows = self.export(script, "formula")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(rows[0]["TeamName"], "'=1+1")
+                self.assertEqual(rows[0]["Owners"], "Owner-g1@example.com")
 
     def user_info(self, fail=""):
         with tempfile.TemporaryDirectory() as cwd:

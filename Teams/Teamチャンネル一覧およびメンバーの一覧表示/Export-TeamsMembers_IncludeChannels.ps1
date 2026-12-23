@@ -24,6 +24,16 @@ function Get-UserList {
     }
 }
 
+# Names come from users. Text such as "=1+1" would run as a formula when the report is opened in Excel.
+function Protect-SpreadsheetText {
+    process {
+        foreach ($property in $_.PSObject.Properties) {
+            if ($property.Value -is [string] -and $property.Value -match '^\s*[=+\-@]') { $property.Value = "'" + $property.Value }
+        }
+        $_
+    }
+}
+
 # Get the list of Teams
 $teams = Get-Team -ErrorAction Stop
 
@@ -93,7 +103,7 @@ foreach ($team in $teams) {
 # Export to CSV (UTF-8 with BOM; the encoding name differs between PowerShell 7 and 5.1)
 $finalPath = "TeamsReport.csv"
 $encoding = if ($PSVersionTable.PSVersion.Major -ge 6) { 'utf8BOM' } else { 'UTF8' }
-$output | Export-Csv -Path $finalPath -NoTypeInformation -Encoding $encoding
+$output | Protect-SpreadsheetText | Export-Csv -Path $finalPath -NoTypeInformation -Encoding $encoding
 
 Write-Host "Teams report exported to $finalPath"
 
