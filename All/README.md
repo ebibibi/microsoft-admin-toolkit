@@ -60,6 +60,7 @@ cd .\All
 .\Generate-M365InventoryReport.ps1
 ```
 
+- `-VerboseOutput` を付けると、詳細メッセージも画面に表示します。  
 - `.\output` フォルダーが自動生成され、`M365-Inventory-yyyymmdd_hhmm.xlsx` もしくは複数 CSV が保存されます。  
 - `Run_yyyymmdd_hhmm.log` に実行ログが記録されます。  
 - 一部の取得に失敗しても、読めた分は出力します。失敗した対象は `M365-Inventory-yyyymmdd_hhmm-INCOMPLETE.txt` に一覧で書き、最後にエラーで終わります。**このファイルがあるときは、空のシートや CSV を「該当なし」と判断しないでください。**

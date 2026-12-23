@@ -314,7 +314,8 @@
       "sources": [],
       "evidence": [
         "docs/evidence/m365-inventory-report-production.json",
-        "docs/evidence/m365-inventory-report-offline.json"
+        "docs/evidence/m365-inventory-report-offline.json",
+        "docs/evidence/m365-inventory-report-offline-2.json"
       ]
     },
     {
@@ -453,7 +454,8 @@
       ],
       "sources": [],
       "evidence": [
-        "docs/evidence/m365-inventory-setup-offline.json"
+        "docs/evidence/m365-inventory-setup-offline.json",
+        "docs/evidence/m365-inventory-setup-offline-2.json"
       ]
     },
     {

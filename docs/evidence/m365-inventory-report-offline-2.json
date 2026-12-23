@@ -1,0 +1,20 @@
+{
+  "entry_id": "generate-m365inventoryreport",
+  "date": "2026-12-23",
+  "scope": "offline",
+  "outcome": "passed",
+  "artifacts": {
+    "All/Generate-M365InventoryReport.ps1": "196d9fbec179b4f57c2a0ed2e3d72cc4290bbd655d390818e67e959ace4216ac",
+    "All/README.md": "800abce0e2407a1615cbaa25827d3b509fae795dee5e03f744f4928a3bbf4b4c",
+    "tests/test_m365_inventory_report.py": "9b105e5d1fcc814ec39310d95f766923b72150faad3d0f226f061caebdf6c855",
+    "tests/pwsh_stub.py": "2973878abaec540ee1b101f8d28bc47eb1a2d93036e5ccf6765677b5d794072b"
+  },
+  "runtime": "Ubuntu 22.04.5, PowerShell 7.7.1, Python 3.10.12. Service modules were replaced by stub modules; ImportExcel was absent.",
+  "procedure": "Run python3 -m unittest tests.test_m365_inventory_report.",
+  "expected": "The scripts behave as recorded in the previous offline record. Only the runbook changed.",
+  "observed": "All 6 cases passed.",
+  "limitations": [
+    "No tenant was contacted. Sign-in, permissions, throttling and real cmdlet error behaviour are untested.",
+    "The Excel output path was not exercised."
+  ]
+}
