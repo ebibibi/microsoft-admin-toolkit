@@ -22,6 +22,13 @@ Active Directory の古くなったオブジェクトと構成の問題を検出
 
 ### 必要なモジュール
 - Active Directory PowerShell モジュール
+- DnsServer PowerShell モジュール（DNS レコードの残骸を調べる場合）
+
+### 調べる範囲
+- DC メタデータと DNS、サイト関連: フォレスト全体
+- コンピューターとユーザー: 実行したアカウントが接続しているドメインだけ。ほかのドメインは、そのドメインで実行します
+- 組み込みアカウント（Administrator、Guest、krbtgt など）は、無効や未使用が正常なため対象外です
+- 「稼働DC」は `Get-ADDomainController` が返す DC です。疎通は確かめません
 
 ### 必要な権限
 - **Domain Admins** または **Enterprise Admins** グループのメンバーシップ
@@ -49,6 +56,8 @@ Active Directory の古くなったオブジェクトと構成の問題を検出
 - **説明**: 指定したディレクトリに以下のファイルが出力されます
   - `AD-StaleInventory-YYYYMMDD-HHMMSS.csv` (全結果)
   - `AD-StaleInventory-{Category}-YYYYMMDD-HHMMSS.csv` (カテゴリ別)
+  - `AD-StaleInventory-YYYYMMDD-HHMMSS-INCOMPLETE.txt` (読み取れなかった項目があるときだけ)
+- `=`、`+`、`-`、`@` で始まる文字列は、Excel で数式として実行されないよう先頭に `'` を付けて CSV に書きます
 
 ### -CheckDns
 削除済み DC の DNS レコード残骸をチェックします。
@@ -123,7 +132,6 @@ DNS レコードのチェックをスキップします（既定では有効）�
 ```
 [INFO] Active Directory健全性チェックを開始します...
 [INFO] InactiveDays: 90, CheckDns: True, CheckSites: True
-VERBOSE: DNS残骸チェック用のDNSサーバーとして [dc01.contoso.local] を使用します
 
 ===== 検出結果サマリー =====
   DC-Metadata: 2 件
@@ -146,6 +154,11 @@ VERBOSE: DNS残骸チェック用のDNSサーバーとして [dc01.contoso.local
 $result | Out-GridView
 $result | Format-Table Category, Name, Confidence, Detail -AutoSize
 ```
+
+### 読み取れなかった項目があるとき
+読み取れなかった項目を警告で表示し、`[未完了]` とエラーで終わります。読めた範囲の結果は出力します。
+失敗した情報に依存する判定（例: 一部のドメインの DC 一覧が読めないときの DC メタデータの残骸）は出しません。
+この場合、0 件の分類を「問題なし」と読まないでください。
 
 ### CSV 出力
 以下のフィールドを含む CSV ファイルが生成されます：
@@ -203,13 +216,13 @@ $result | Format-Table Category, Name, Confidence, Detail -AutoSize
 - どのサイトにも割り当てられていないサブネット
 - 存在しないサイトを参照しているサブネット
 - 重複する CIDR のサブネット
-- オーバーラップする IP 範囲のサブネット
+- 一方がもう一方を含むサブネット（`Low`。広い範囲を既定、狭い範囲を例外とする構成なら正常）
 
-**推奨アクション**: CIDR を見直し、重複・包含関係を解消します。
+**推奨アクション**: 同一 CIDR の重複は解消します。包含関係は、意図した構成かを確認します。
 
 ### AD-SiteLink
 以下のサイトリンク構成の問題を検出します：
-- リンクに含まれるサイトが2未満（レプリケーション経路として無意味）
+- リンクに含まれるサイトが2未満（レプリケーション経路として無意味。サイトが1つだけのフォレストでは報告しません）
 - 存在しないサイトを参照しているリンク
 
 **推奨アクション**: `siteList` から不正な参照を削除、または適切なサイトを追加します。
@@ -217,9 +230,11 @@ $result | Format-Table Category, Name, Confidence, Detail -AutoSize
 ## 結果の活用方法
 
 ### スクリプト実行後の変数利用
-スクリプトは結果を `$result` 変数に格納します。以下のコマンドで詳細確認が可能です：
+スクリプトは結果をオブジェクトとして返します。変数で受け取ると詳細を確認できます：
 
 ```powershell
+$result = .\Invoke-ADStaleInventory.ps1
+
 # グリッドビューで確認
 $result | Out-GridView
 
@@ -263,14 +278,13 @@ Add-WindowsCapability -Online -Name Rsat.ActiveDirectory.DS-LDS.Tools~~~~0.0.1.0
 - ネットワーク接続を確認
 - Active Directory PowerShell モジュールが正しくロードされているか確認
 
-### エラー: "DNSレコード取得エラー"
+### 警告: "読み取れませんでした: DNSレコード ..." / "DNSゾーン ..."
 
-**原因**: DNS サーバーへのアクセスまたはDNSレコードの取得に失敗しました。
+**原因**: DnsServer モジュールが無い、または DNS サーバーからレコードを取得できませんでした。
 
 **解決方法**:
-- ファイアウォールで DNS ポート（53）が開いているか確認
-- DNS サーバーへの WinRM アクセスが可能か確認
-- `-Verbose` パラメータを付けて実行し、詳細なエラー情報を確認
+- DnsServer モジュール（RSAT の DNS サーバーツール）をインストール
+- 警告に表示された DNS サーバーへの接続と読み取り権限を確認
 
 ## ライセンス
 
