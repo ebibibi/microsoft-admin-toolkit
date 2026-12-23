@@ -1,0 +1,21 @@
+{
+  "entry_id": "setattribute",
+  "date": "2026-12-23",
+  "scope": "offline",
+  "outcome": "passed",
+  "artifacts": {
+    "EntraID/全てのリソースに対しての対象外の意図せぬ挙動対策/setattribute.ps1": "47cf2a4c4d7ae894b24f0af4da4b516161f990f98a84663bd79a3dac7526bb04",
+    "EntraID/全てのリソースに対しての対象外の意図せぬ挙動対策/README.md": "132ef3e542b13f2b5dfd37984c281740141490002e9e2c0a6fd3c70993b81a00",
+    "tests/test_entra_setattribute.py": "89d72e6d8e35351702423264f7b7ae08885a48d73dac33a614df2ebf035dd56a",
+    "tests/pwsh_stub.py": "2973878abaec540ee1b101f8d28bc47eb1a2d93036e5ccf6765677b5d794072b"
+  },
+  "runtime": "Ubuntu 22.04.5, PowerShell 7.7.1, Python 3.10.12. Service modules were replaced by stub modules.",
+  "procedure": "Run python3 -m unittest tests.test_entra_setattribute against the previous revision of the script, then against this one.",
+  "expected": "Nothing is written when sign-in or any page fails or with -WhatIf. All pages are processed. Failed updates are counted and end with exit code 1.",
+  "observed": "Previous revision: all 5 cases failed; a failure on the second page repeated the first page without end until the stub stopped it. This revision: all 5 cases passed.",
+  "limitations": [
+    "No tenant was contacted. Sign-in, permissions, throttling and real cmdlet error behaviour are untested.",
+    "The stubs raise non-terminating errors unless the caller requests Stop. This is an assumption about the real cmdlets.",
+    "Windows PowerShell 5.1 was not used for this record."
+  ]
+}

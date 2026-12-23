@@ -1,0 +1,21 @@
+{
+  "entry_id": "add-secondaryaddresstomailbox",
+  "date": "2026-12-23",
+  "scope": "offline",
+  "outcome": "passed",
+  "artifacts": {
+    "Exchange/セカンダリアドレスの追加/Add-SecondaryAddressToMailbox.ps1": "c9e4a222ef92ee434a751805e095bad728a0adfba9c20be5c268a920b6623853",
+    "Exchange/セカンダリアドレスの追加/README.md": "2115f96e31866aee83bbf6c8cb453b9bbd7f0f665bfe8b1d593a82c3c9144195",
+    "tests/test_exchange_changes.py": "ea592cda6cacb0e5ca366faf5c218b8033c57c30ff1eb902170a945a1a33ba37",
+    "tests/pwsh_stub.py": "2973878abaec540ee1b101f8d28bc47eb1a2d93036e5ccf6765677b5d794072b"
+  },
+  "runtime": "Ubuntu 22.04.5, PowerShell 7.7.1, Python 3.10.12. Service modules were replaced by stub modules.",
+  "procedure": "Run python3 -m unittest tests.test_exchange_changes against the previous revision of the scripts, then against this one.",
+  "expected": "Failed writes end with exit code 1 and no success message, -WhatIf sends no write, the connected tenant is printed, and successful runs send the intended writes.",
+  "observed": "Previous revision: 9 of 11 cases failed. This revision: all 11 cases passed.",
+  "limitations": [
+    "No tenant was contacted. Sign-in, permissions, throttling and real cmdlet error behaviour are untested.",
+    "The stubs raise non-terminating errors unless the caller requests Stop. This is an assumption about the real cmdlets.",
+    "Windows PowerShell 5.1 was not used for this record."
+  ]
+}
