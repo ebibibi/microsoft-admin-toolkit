@@ -101,6 +101,59 @@ class PowerShellTest(unittest.TestCase):
                 capture_output=True, text=True)
             self.assertEqual(out.stdout.strip(), "0", f"{script}: {out.stderr}")
 
+    def _run_winget_script(self, name: str, appdata: str, stubs: str) -> subprocess.CompletedProcess:
+        """Run a WingetUserPackages script whole, with the winget cmdlets stubbed."""
+        script = REMEDIATIONS / "WingetUserPackages" / name
+        command = (
+            "function Get-Module { $true }; function Import-Module {};"
+            f"{stubs}; & '{script}'; exit $LASTEXITCODE")
+        return subprocess.run([PWSH, "-NoProfile", "-Command", command], capture_output=True, text=True,
+                              env={**os.environ, "LOCALAPPDATA": appdata})
+
+    def _winget_stubs(self, installed: str, hresult: str = "0x8A150110") -> str:
+        return (
+            f"$installed = @({installed});"
+            "function Get-WinGetPackage { param($Id, $MatchOption) if ($installed -contains $Id) {"
+            " [pscustomobject]@{ InstalledVersion='1.0'; IsUpdateAvailable=$false; AvailableVersions=@('1.0') } } };"
+            "function Install-WinGetPackage { param($Id, $MatchOption, $Scope, $Mode)"
+            " [pscustomobject]@{ Status='DownloadError'; InstallerErrorCode=0; ExtendedErrorCode="
+            f"[Runtime.InteropServices.COMException]::new('x', {hresult}) }} }}")
+
+    OTHERS = "'Git.Git','Anthropic.ClaudeCode','Obsidian.Obsidian'"
+
+    def test_winget_dependency_failure_reaches_detection_output(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            stubs = self._winget_stubs(self.OTHERS + ",'BurntSushi.ripgrep.MSVC'")
+            fixed = self._run_winget_script("Remediate.ps1", tmp, stubs)
+            self.assertEqual(fixed.returncode, 1, fixed.stderr)
+            detected = self._run_winget_script("Detect.ps1", tmp, stubs)
+            self.assertEqual(detected.returncode, 1, detected.stderr)
+            for out in (fixed.stdout, detected.stdout):
+                self.assertIn("install DownloadError (installer 0, ext 0x8A150110); "
+                              "missing dependencies: Microsoft.VCRedist.2015+.x64", out)
+            self.assertIn("OpenAI.Codex=missing (last remediation: ", detected.stdout)
+            self.assertNotIn("ripgrep", detected.stdout)
+
+    def test_winget_other_failure_does_not_blame_dependencies(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = self._run_winget_script("Remediate.ps1", tmp, self._winget_stubs(self.OTHERS, "0x8A150008"))
+            self.assertEqual(out.returncode, 1, out.stderr)
+            self.assertIn("ext 0x8A150008)", out.stdout)
+            self.assertNotIn("dependenc", out.stdout)
+
+    def test_winget_failure_reason_is_cleared_after_success(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self._run_winget_script("Remediate.ps1", tmp, self._winget_stubs(self.OTHERS))
+            everything = self._winget_stubs(self.OTHERS + ",'OpenAI.Codex'")
+            fixed = self._run_winget_script("Remediate.ps1", tmp, everything)
+            self.assertEqual(fixed.returncode, 0, fixed.stdout + fixed.stderr)
+            detected = self._run_winget_script("Detect.ps1", tmp, everything)
+            self.assertEqual(detected.returncode, 0, detected.stdout + detected.stderr)
+            self.assertNotIn("last remediation", detected.stdout)
+            # Missing again later: the old reason must not come back.
+            again = self._run_winget_script("Detect.ps1", tmp, self._winget_stubs(self.OTHERS))
+            self.assertNotIn("last remediation", again.stdout)
+
     def test_scancode_map_bytes(self):
         for name in ("Detect.ps1", "Remediate.ps1"):
             out = run_function(

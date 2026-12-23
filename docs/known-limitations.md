@@ -29,8 +29,12 @@ do not treat the repository's general quality as proof of every individual scrip
   The same script passed on 10.0.26200. Running `Repair-WinGetPackageManager -Force
   -Latest` once in Windows PowerShell 5.1 on the device cleared it; the next runs
   installed packages. On that device `OpenAI.Codex` still failed to install while
-  the other packages succeeded; Intune does not return remediation output, so the
-  cause has to be read on the device.
+  the other packages succeeded: run by hand, `Install-WinGetPackage` returned
+  `DownloadError` with 0x8A150110 (a dependency could not be installed). The
+  manifest declares `BurntSushi.ripgrep.MSVC` and `Microsoft.VCRedist.2015+.x64`;
+  which one fails is not confirmed. Intune does not return remediation output, so
+  the scripts now repeat the reason in the next detection output (tested offline
+  only).
 - Intune compliance policy actions through Graph beta (observed 2026-10-30, live
   tenant, delegated token with an active Global Administrator role): reading the
   policy with `$expand=scheduledActionsForRule($expand=scheduledActionConfigurations)`
