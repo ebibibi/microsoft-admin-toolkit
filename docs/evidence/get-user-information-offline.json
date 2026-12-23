@@ -1,0 +1,20 @@
+{
+  "entry_id": "get-userinformation",
+  "date": "2026-12-23",
+  "scope": "offline",
+  "outcome": "passed",
+  "artifacts": {
+    "Exchange/ユーザー情報を出力/Get-UserInformation.ps1": "46063c9b24e75198dc7f07156cf7d9e12698837520f4e491f3d0be9c7acbc48b",
+    "Exchange/ユーザー情報を出力/README.md": "da32d0a5a3c6df65c7bc8aacbcf279106bcb3b51ae353bcf564216bdd32418c8",
+    "tests/test_export_failures.py": "bc54aa868cdde870030ee60d3a798be2b5355b3fcf03a12a440d665ac6db3b18",
+    "tests/pwsh_stub.py": "2973878abaec540ee1b101f8d28bc47eb1a2d93036e5ccf6765677b5d794072b"
+  },
+  "runtime": "Ubuntu 22.04.5, PowerShell 7.7.1, Python 3.10.12. Service modules were replaced by stub modules.",
+  "procedure": "Run python3 -m unittest tests.test_export_failures against the previous revision, then against this one.",
+  "expected": "Members beyond the default 1,000 are read. Groups and mailboxes that cannot be checked are named and end with exit code 1. An unknown user stops the script.",
+  "observed": "Previous revision: all 3 cases for this script failed. This revision: they passed.",
+  "limitations": [
+    "No tenant was contacted. Sign-in, permissions, throttling and real cmdlet error behaviour are untested.",
+    "Shared mailboxes are looked up by alias; an ambiguous alias is reported as not checked."
+  ]
+}

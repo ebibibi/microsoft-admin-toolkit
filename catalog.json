@@ -197,11 +197,14 @@
       "permissions": "Not independently verified. Read runbook and verify least privilege for the target service.",
       "dependencies": [],
       "tests": [
-        "tests/test_export_teams_members.py"
+        "tests/test_export_teams_members.py",
+        "tests/test_export_failures.py",
+        "tests/pwsh_stub.py"
       ],
       "sources": [],
       "evidence": [
-        "docs/evidence/export-teams-members-offline.json"
+        "docs/evidence/export-teams-members-offline.json",
+        "docs/evidence/export-teams-members-offline-2.json"
       ]
     },
     {
@@ -223,11 +226,14 @@
       "permissions": "Not independently verified. Read runbook and verify least privilege for the target service.",
       "dependencies": [],
       "tests": [
-        "tests/test_export_teams_members_include_channels.py"
+        "tests/test_export_teams_members_include_channels.py",
+        "tests/test_export_failures.py",
+        "tests/pwsh_stub.py"
       ],
       "sources": [],
       "evidence": [
-        "docs/evidence/export-teams-members-include-channels-offline.json"
+        "docs/evidence/export-teams-members-include-channels-offline.json",
+        "docs/evidence/export-teams-members-include-channels-offline-2.json"
       ]
     },
     {
@@ -317,12 +323,17 @@
       "path": "Exchange/ユーザー情報を出力/Get-UserInformation.ps1",
       "runbook": "Exchange/ユーザー情報を出力/README.md",
       "effect": "read-only",
-      "status": "legacy-unverified",
+      "status": "experimental",
       "permissions": "Not independently verified. Read runbook and verify least privilege for the target service.",
       "dependencies": [],
-      "tests": [],
+      "tests": [
+        "tests/test_export_failures.py",
+        "tests/pwsh_stub.py"
+      ],
       "sources": [],
-      "evidence": []
+      "evidence": [
+        "docs/evidence/get-user-information-offline.json"
+      ]
     },
     {
       "id": "invoke-adstaleinventory",

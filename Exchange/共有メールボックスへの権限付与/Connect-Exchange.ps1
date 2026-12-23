@@ -1,4 +1,4 @@
-# ExchangeOnlineManagementに接続するためのスクリプト
+﻿# ExchangeOnlineManagementに接続するためのスクリプト
 Write-Host "Exchange Online への接続を開始します..." -ForegroundColor Cyan
 
 # パッケージ管理モジュールの最新化を確認
