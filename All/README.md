@@ -6,13 +6,13 @@ Microsoft 365 テナント内の構成情報を一括取得し、棚卸し・ク
 
 | 区分 | 取得内容 |
 |------|----------|
-| Users | 社内ユーザー (Member) 一覧、サインイン最終日時、ProxyAddresses 等 |
-| Guests | ゲストユーザー (Guest) 一覧、招待状態、サインイン最終日時 |
-| Groups | メール対応グループ/セキュリティグループ (非 Teams) |
+| Users | 社内ユーザー (Member) 一覧、アカウントの有効/無効、ProxyAddresses |
+| Guests | ゲストユーザー (Guest) 一覧、招待状態 |
+| Groups | すべてのグループ（Teams のチームも含む） |
 | Teams | チーム情報、作成日時、可視性 |
-| TeamMembers | チームごとのメンバー (Owner/Member/Guest) |
+| TeamMembers | チームごとのメンバー（`MemberType` は Member/Guest。所有者は TeamOwners を参照） |
 | TeamOwners | チームごとの所有者 |
-| SharedMailboxes | 共有メールボックス、最終ログオン、容量 等 |
+| SharedMailboxes | 共有メールボックスとアドレスの一覧（`LastLogonTime` と `TotalItemSize` の列は常に空） |
 | SharedMailboxPerms | 共有メールボックスの権限一覧（FullAccess, SendAs, SendOnBehalf） |
 | DistributionGroups | 配布/セキュリティ グループ (EXO) |
 | DLMembers | 配布グループごとのメンバー |
@@ -62,6 +62,9 @@ cd .\All
 
 - `.\output` フォルダーが自動生成され、`M365-Inventory-yyyymmdd_hhmm.xlsx` もしくは複数 CSV が保存されます。  
 - `Run_yyyymmdd_hhmm.log` に実行ログが記録されます。  
+- 一部の取得に失敗しても、読めた分は出力します。失敗した対象は `M365-Inventory-yyyymmdd_hhmm-INCOMPLETE.txt` に一覧で書き、最後にエラーで終わります。**このファイルがあるときは、空のシートや CSV を「該当なし」と判断しないでください。**
+- 詳細を読めなかったメンバーや所有者は、ID だけの行として残します。
+- CSV のファイル名には日時が付かず、実行のたびに上書きします。
 
 ---
 

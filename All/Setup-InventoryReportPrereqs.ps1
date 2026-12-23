@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Installs/updates required modules and performs the initial consent flow for Microsoft Graph SDK and Exchange Online PowerShell.
 
@@ -6,9 +6,9 @@
     • Ensures PowerShell 7.2+  
     • Installs Microsoft.Graph, ImportExcel, ExchangeOnlineManagement (CurrentUser scope)  
     • Prompts the administrator to sign-in and grant consent for Graph scopes:
-        Directory.Read.All, User.Read.All, Group.Read.All,
+        Directory.Read.All, User.Read.All, Group.Read.All, AuditLog.Read.All,
         Team.ReadBasic.All, Channel.ReadBasic.All
-    • Connects to Exchange Online (interactive) to cache credentials.
+    • Connects to Exchange Online (device code) to check that sign-in works.
 
 .NOTES
     Run once per workstation (or when modules need updates).
@@ -33,7 +33,7 @@ function Install-IfMissing {
 if ($PSVersionTable.PSVersion.Major -lt 7 -or
     ($PSVersionTable.PSVersion.Major -eq 7 -and $PSVersionTable.PSVersion.Minor -lt 2)) {
     Write-Error "PowerShell 7.2 以上が必要です。"
-    return
+    exit 1
 }
 #endregion
 
@@ -44,9 +44,12 @@ foreach ($m in $required) { Install-IfMissing -ModuleName $m }
 # Optionally update to latest
 foreach ($m in $required) {
     Write-Host "Updating $m to latest version (if needed)..." -ForegroundColor Yellow
-    Update-Module $m -ErrorAction SilentlyContinue
+    try { Update-Module $m -ErrorAction Stop }
+    catch { Write-Warning "Could not update ${m}; the installed version stays: $($_.Exception.Message)" }
 }
 #endregion
+
+$failedSteps = @()
 
 #region ── Microsoft Graph initial consent
 Write-Host "`nConnecting to Microsoft Graph to acquire admin consent..." -ForegroundColor Cyan
@@ -61,10 +64,11 @@ try {
         "Channel.ReadBasic.All"
     )
     # デバイスコード認証で接続（GUI環境がなくても動作する）
-    Connect-MgGraph -Scopes $Scopes -NoWelcome -UseDeviceCode
+    Connect-MgGraph -Scopes $Scopes -NoWelcome -UseDeviceCode -ErrorAction Stop
     Write-Host "Graph consent completed." -ForegroundColor Green
     Disconnect-MgGraph
 } catch {
+    $failedSteps += 'Microsoft Graph'
     Write-Warning "Graph connection failed: $($_.Exception.Message)"
 }
 #endregion
@@ -76,12 +80,17 @@ try {
     # close old sessions
     Get-PSSession | Where-Object { $_.ConfigurationName -eq 'Microsoft.Exchange' } | Remove-PSSession -ErrorAction SilentlyContinue
     # デバイスコード認証で接続（GUI環境がなくても動作する）
-    Connect-ExchangeOnline -Device
+    Connect-ExchangeOnline -Device -ErrorAction Stop
     Write-Host "Exchange Online connected. Closing session..." -ForegroundColor Green
     Disconnect-ExchangeOnline -Confirm:$false
 } catch {
+    $failedSteps += 'Exchange Online'
     Write-Warning "Exchange Online connection failed: $($_.Exception.Message)"
 }
 #endregion
 
+if ($failedSteps) {
+    Write-Error "Prerequisite setup is not complete. Failed: $($failedSteps -join ', ')"
+    exit 1
+}
 Write-Host "`nPrerequisite setup finished." -ForegroundColor Green

@@ -274,10 +274,14 @@
       "status": "experimental",
       "permissions": "Not independently verified. Read runbook and verify least privilege for the target service.",
       "dependencies": [],
-      "tests": [],
+      "tests": [
+        "tests/test_m365_inventory_report.py",
+        "tests/pwsh_stub.py"
+      ],
       "sources": [],
       "evidence": [
-        "docs/evidence/m365-inventory-report-production.json"
+        "docs/evidence/m365-inventory-report-production.json",
+        "docs/evidence/m365-inventory-report-offline.json"
       ]
     },
     {
@@ -392,12 +396,17 @@
       "path": "All/Setup-InventoryReportPrereqs.ps1",
       "runbook": "All/README.md",
       "effect": "changes-state",
-      "status": "legacy-unverified",
+      "status": "experimental",
       "permissions": "Not independently verified. Read runbook and verify least privilege for the target service.",
       "dependencies": [],
-      "tests": [],
+      "tests": [
+        "tests/test_m365_inventory_report.py",
+        "tests/pwsh_stub.py"
+      ],
       "sources": [],
-      "evidence": []
+      "evidence": [
+        "docs/evidence/m365-inventory-setup-offline.json"
+      ]
     },
     {
       "id": "intune-remediation-scancode-swap",

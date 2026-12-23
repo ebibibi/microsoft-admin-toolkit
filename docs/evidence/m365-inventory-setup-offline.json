@@ -1,0 +1,21 @@
+{
+  "entry_id": "setup-inventoryreportprereqs",
+  "date": "2026-12-23",
+  "scope": "offline",
+  "outcome": "passed",
+  "artifacts": {
+    "All/Setup-InventoryReportPrereqs.ps1": "699551d982eae8aa12cc25b56bac7b16c9544aaee3fad961b8dd9705f7b60f86",
+    "All/README.md": "cc17aaf3a391e7d371ea6f32c9ecc107da0674e511e9dc19a9a96afd3ed19556",
+    "tests/test_m365_inventory_report.py": "1e7d213e5c90b531994299b772f64cce8a5626d5b79500b3c93b945cb6596f7c",
+    "tests/pwsh_stub.py": "2973878abaec540ee1b101f8d28bc47eb1a2d93036e5ccf6765677b5d794072b"
+  },
+  "runtime": "Ubuntu 22.04.5, PowerShell 7.7.1, Python 3.10.12. Service modules were replaced by stub modules; ImportExcel was absent.",
+  "procedure": "Run python3 -m unittest tests.test_m365_inventory_report against the previous revision, then against this one.",
+  "expected": "A failed query is listed in an INCOMPLETE file and the run ends with an error while the readable data is exported. One unreadable member does not affect others. All owner pages are read. Column and file names are unchanged. Setup reports a failed sign-in.",
+  "observed": "Previous revision: 4 of 5 cases failed; one unreadable member removed every later member of the team. This revision: all 5 cases passed.",
+  "limitations": [
+    "No tenant was contacted. Sign-in, permissions, throttling and real cmdlet error behaviour are untested.",
+    "The Excel output path was not exercised.",
+    "The earlier production record covers a previous revision and is now historical."
+  ]
+}
