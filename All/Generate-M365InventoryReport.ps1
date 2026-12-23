@@ -411,32 +411,41 @@ $DLMembers        = if ($DLs) { Get-DLMembers -DistributionGroups $DLs } else { 
 #endregion
 
 #region ── Export
+# Names come from users. Text such as "=1+1" would run as a formula when the report is opened in Excel.
+function Protect-SpreadsheetText {
+    process {
+        foreach ($property in $_.PSObject.Properties) {
+            if ($property.Value -is [string] -and $property.Value -match '^\s*[=+\-@]') { $property.Value = "'" + $property.Value }
+        }
+        $_
+    }
+}
 if ($UsingExcel) {
     Log 'Exporting to Excel...'
     $params = @{ Path = $ExcelPath; AutoSize = $true }
-    if ($Users -and @($Users).Count -gt 0)           { $Users           | Export-Excel @params -WorksheetName Users          -FreezeTopRow -TableName 'Users' }
-    if ($Guests -and @($Guests).Count -gt 0)          { $Guests          | Export-Excel @params -WorksheetName Guests         -FreezeTopRow -TableName 'Guests' }
-    if ($Groups -and @($Groups).Count -gt 0)          { $Groups          | Export-Excel @params -WorksheetName Groups         -FreezeTopRow -TableName 'Groups' }
-    if ($Teams -and @($Teams).Count -gt 0)           { $Teams           | Export-Excel @params -WorksheetName Teams          -FreezeTopRow -TableName 'Teams' }
-    if ($TeamMembers -and @($TeamMembers).Count -gt 0)     { $TeamMembers     | Export-Excel @params -WorksheetName TeamMembers    -FreezeTopRow -TableName 'TeamMembers' }
-    if ($TeamOwners -and @($TeamOwners).Count -gt 0)      { $TeamOwners      | Export-Excel @params -WorksheetName TeamOwners     -FreezeTopRow -TableName 'TeamOwners' }
-    if ($SharedMailboxes -and @($SharedMailboxes).Count -gt 0) { $SharedMailboxes | Export-Excel @params -WorksheetName SharedMailboxes -FreezeTopRow -TableName 'SharedMailboxes' }
-    if ($SharedMailboxPermissions -and @($SharedMailboxPermissions).Count -gt 0) { $SharedMailboxPermissions | Export-Excel @params -WorksheetName SharedMailboxPerms -FreezeTopRow -TableName 'SharedMailboxPerms' }
-    if ($DLs -and @($DLs).Count -gt 0)             { $DLs             | Export-Excel @params -WorksheetName DistributionGroups -FreezeTopRow -TableName 'DistributionGroups' }
-    if ($DLMembers -and @($DLMembers).Count -gt 0)       { $DLMembers       | Export-Excel @params -WorksheetName DLMembers      -FreezeTopRow -TableName 'DLMembers' }
+    if ($Users -and @($Users).Count -gt 0)           { $Users           | Protect-SpreadsheetText | Export-Excel @params -WorksheetName Users          -FreezeTopRow -TableName 'Users' }
+    if ($Guests -and @($Guests).Count -gt 0)          { $Guests          | Protect-SpreadsheetText | Export-Excel @params -WorksheetName Guests         -FreezeTopRow -TableName 'Guests' }
+    if ($Groups -and @($Groups).Count -gt 0)          { $Groups          | Protect-SpreadsheetText | Export-Excel @params -WorksheetName Groups         -FreezeTopRow -TableName 'Groups' }
+    if ($Teams -and @($Teams).Count -gt 0)           { $Teams           | Protect-SpreadsheetText | Export-Excel @params -WorksheetName Teams          -FreezeTopRow -TableName 'Teams' }
+    if ($TeamMembers -and @($TeamMembers).Count -gt 0)     { $TeamMembers     | Protect-SpreadsheetText | Export-Excel @params -WorksheetName TeamMembers    -FreezeTopRow -TableName 'TeamMembers' }
+    if ($TeamOwners -and @($TeamOwners).Count -gt 0)      { $TeamOwners      | Protect-SpreadsheetText | Export-Excel @params -WorksheetName TeamOwners     -FreezeTopRow -TableName 'TeamOwners' }
+    if ($SharedMailboxes -and @($SharedMailboxes).Count -gt 0) { $SharedMailboxes | Protect-SpreadsheetText | Export-Excel @params -WorksheetName SharedMailboxes -FreezeTopRow -TableName 'SharedMailboxes' }
+    if ($SharedMailboxPermissions -and @($SharedMailboxPermissions).Count -gt 0) { $SharedMailboxPermissions | Protect-SpreadsheetText | Export-Excel @params -WorksheetName SharedMailboxPerms -FreezeTopRow -TableName 'SharedMailboxPerms' }
+    if ($DLs -and @($DLs).Count -gt 0)             { $DLs             | Protect-SpreadsheetText | Export-Excel @params -WorksheetName DistributionGroups -FreezeTopRow -TableName 'DistributionGroups' }
+    if ($DLMembers -and @($DLMembers).Count -gt 0)       { $DLMembers       | Protect-SpreadsheetText | Export-Excel @params -WorksheetName DLMembers      -FreezeTopRow -TableName 'DLMembers' }
     Log "Excel report saved to $ExcelPath"
 } else {
     Log 'ImportExcel absent. Exporting to CSV files...'
-    $Users           | Export-Csv (Join-Path $OutputDir 'Users.csv')            -NoTypeInfo -Encoding UTF8
-    $Guests          | Export-Csv (Join-Path $OutputDir 'Guests.csv')           -NoTypeInfo -Encoding UTF8
-    $Groups          | Export-Csv (Join-Path $OutputDir 'Groups.csv')           -NoTypeInfo -Encoding UTF8
-    $Teams           | Export-Csv (Join-Path $OutputDir 'Teams.csv')            -NoTypeInfo -Encoding UTF8
-    $TeamMembers     | Export-Csv (Join-Path $OutputDir 'TeamMembers.csv')      -NoTypeInfo -Encoding UTF8
-    $TeamOwners      | Export-Csv (Join-Path $OutputDir 'TeamOwners.csv')       -NoTypeInfo -Encoding UTF8
-    $SharedMailboxes | Export-Csv (Join-Path $OutputDir 'SharedMailboxes.csv')  -NoTypeInfo -Encoding UTF8
-    $SharedMailboxPermissions | Export-Csv (Join-Path $OutputDir 'SharedMailboxPermissions.csv') -NoTypeInfo -Encoding UTF8
-    $DLs             | Export-Csv (Join-Path $OutputDir 'DistributionGroups.csv') -NoTypeInfo -Encoding UTF8
-    $DLMembers       | Export-Csv (Join-Path $OutputDir 'DLMembers.csv')        -NoTypeInfo -Encoding UTF8
+    $Users           | Protect-SpreadsheetText | Export-Csv (Join-Path $OutputDir 'Users.csv')            -NoTypeInfo -Encoding UTF8
+    $Guests          | Protect-SpreadsheetText | Export-Csv (Join-Path $OutputDir 'Guests.csv')           -NoTypeInfo -Encoding UTF8
+    $Groups          | Protect-SpreadsheetText | Export-Csv (Join-Path $OutputDir 'Groups.csv')           -NoTypeInfo -Encoding UTF8
+    $Teams           | Protect-SpreadsheetText | Export-Csv (Join-Path $OutputDir 'Teams.csv')            -NoTypeInfo -Encoding UTF8
+    $TeamMembers     | Protect-SpreadsheetText | Export-Csv (Join-Path $OutputDir 'TeamMembers.csv')      -NoTypeInfo -Encoding UTF8
+    $TeamOwners      | Protect-SpreadsheetText | Export-Csv (Join-Path $OutputDir 'TeamOwners.csv')       -NoTypeInfo -Encoding UTF8
+    $SharedMailboxes | Protect-SpreadsheetText | Export-Csv (Join-Path $OutputDir 'SharedMailboxes.csv')  -NoTypeInfo -Encoding UTF8
+    $SharedMailboxPermissions | Protect-SpreadsheetText | Export-Csv (Join-Path $OutputDir 'SharedMailboxPermissions.csv') -NoTypeInfo -Encoding UTF8
+    $DLs             | Protect-SpreadsheetText | Export-Csv (Join-Path $OutputDir 'DistributionGroups.csv') -NoTypeInfo -Encoding UTF8
+    $DLMembers       | Protect-SpreadsheetText | Export-Csv (Join-Path $OutputDir 'DLMembers.csv')        -NoTypeInfo -Encoding UTF8
     Log "CSV files created in $OutputDir"
 }
 #endregion

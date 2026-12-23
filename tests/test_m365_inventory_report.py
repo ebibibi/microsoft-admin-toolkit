@@ -21,7 +21,7 @@ function Connect-MgGraph { [CmdletBinding()] param($Scopes, [switch]$NoWelcome, 
 function Disconnect-MgGraph { }
 function Get-MgContext { [pscustomobject]@{ Account = 'admin@example.com'; TenantId = 'stub-tenant' } }
 function New-StubUser($id) {
-    [pscustomobject]@{ id = $id; displayName = "Name $id"; mail = "$id@example.com"; userPrincipalName = "$id@example.com"
+    [pscustomobject]@{ id = $id; displayName = $(if ($id -eq 'guest1') { '=1+1' } else { "Name $id" }); mail = "$id@example.com"; userPrincipalName = "$id@example.com"
         accountEnabled = $true; proxyAddresses = @("smtp:$id@example.com"); externalUserState = 'Accepted'; userType = 'Member' }
 }
 function Get-MgUser {
@@ -118,6 +118,11 @@ class InventoryReportTest(unittest.TestCase):
         self.assertEqual(list(rows["TeamOwners"][0]), [
             "ParentTeamId", "ParentTeamName", "OwnerId", "OwnerDisplayName", "OwnerUPN", "OwnerEmail", "OwnerType"])
         self.assertEqual(rows["Teams"][0]["displayName"], "営業部")
+
+    def test_names_are_not_exported_as_formulas(self):
+        _, rows, _ = self.run_it()
+        self.assertEqual(rows["Guests"][0]["displayName"], "'=1+1")
+        self.assertEqual(rows["Users"][0]["accountEnabled"], "True")
 
     def test_setup_does_not_claim_success_after_a_failed_sign_in(self):
         modules = {"Microsoft.Graph": GRAPH, "ExchangeOnlineManagement": EXO, "ImportExcel": "function Export-Excel { }"}
