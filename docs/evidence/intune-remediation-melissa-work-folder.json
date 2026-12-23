@@ -1,0 +1,21 @@
+{
+  "entry_id": "intune-remediation-melissa",
+  "date": "2026-12-23",
+  "scope": "offline",
+  "outcome": "passed",
+  "artifacts": {
+    "Intune/Remediations/MelissaPlayer/Remediate.ps1": "454351b8fb0e93f1bb64a5495a69033400b736df0bb6b226c5244c0568c50494",
+    "Intune/Remediations/README.md": "ccf72b08fa324b5ab01f3e135a323380cb23abfdeaf3c7e072b54893a2b2c8ef",
+    "Intune/Remediations/MelissaPlayer/Detect.ps1": "ac66ec6383168bb675eed341f7ee8b54c81114db0afc826b7e4372c61ea6bc84",
+    "tests/test_intune_remediations.py": "b63e8d6b62b863a1dedf9b4e8f7ed7c404f5c09f076373b66bb340a19c2f0176",
+    "tests/test_intune_work_folder.py": "baac745561d3312a0842a849b2838827ea3859498d350fc6d799446adcb34736"
+  },
+  "runtime": "Ubuntu 22.04.5, PowerShell 7.7.1, Python 3.10.12, and Windows Server 2025, Windows PowerShell 5.1.26100.34029, as an administrator.",
+  "procedure": "Run python3 -m unittest tests.test_intune_work_folder against the previous revision, then against this one, with the existing remediation tests. Run only the folder functions in Windows PowerShell 5.1 in a temporary folder.",
+  "expected": "The work folder grants access to SYSTEM and Administrators only from creation. A kept folder with another owner, or a junction, is refused.",
+  "observed": "Previous revision: all 3 cases failed. This revision: they passed with the existing tests. In Windows PowerShell 5.1 the folder and a file in it had the expected owner and access list. The function that keeps a folder refused another owner and a junction.",
+  "limitations": [
+    "Nothing was downloaded or installed, and nothing ran as SYSTEM or through Intune.",
+    "Earlier lab records apply to the previous revision."
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "entry_id": "intune-remediation-keepassxc-update-detect",
+  "date": "2026-12-23",
+  "scope": "offline",
+  "outcome": "passed",
+  "artifacts": {
+    "Intune/Remediations/KeePassXCUpdate/Detect.ps1": "52f0095672c15bea2ba89075f302cfef5b5b8cd87a12b134bd9561c835347081",
+    "Intune/Remediations/KeePassXCUpdate/README.md": "c6b53334853073dc809c0f3cd7636ada2dca4a21f0639e619deda66079cf8a8c",
+    "tests/test_intune_remediation_keepassxc.py": "cbf7371c7761b81365833e06d853cfa80cc31828a251af350279f6fce53b4704"
+  },
+  "runtime": "Ubuntu 22.04.5, PowerShell 7.7.1, Python 3.10.12, and Windows Server 2025, Windows PowerShell 5.1.26100.34029, as an administrator.",
+  "procedure": "Run python3 -m unittest tests.test_intune_work_folder against the previous revision, then against this one, with the existing remediation tests. Run only the folder functions in Windows PowerShell 5.1 in a temporary folder.",
+  "expected": "The offline tests of this script still pass.",
+  "observed": "The script is unchanged and its offline tests passed.",
+  "limitations": [
+    "Only the runbook, the tests or the paired remediation changed. The earlier lab record has not been repeated."
+  ]
+}

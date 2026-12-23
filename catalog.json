@@ -481,12 +481,14 @@
         "Intune/Remediations/VCRedistX64/Detect.ps1"
       ],
       "tests": [
-        "tests/test_intune_remediations.py"
+        "tests/test_intune_remediations.py",
+        "tests/test_intune_work_folder.py"
       ],
       "sources": [],
       "evidence": [
         "docs/evidence/intune-remediation-vcredist-x64-offline.json",
-        "docs/evidence/intune-remediation-vcredist-x64-offline-2.json"
+        "docs/evidence/intune-remediation-vcredist-x64-offline-2.json",
+        "docs/evidence/intune-remediation-vcredist-x64-work-folder.json"
       ]
     },
     {
@@ -775,7 +777,8 @@
         "Intune/Remediations/MelissaPlayer/Detect.ps1"
       ],
       "evidence": [
-        "docs/evidence/intune-remediation-melissa-offline.json"
+        "docs/evidence/intune-remediation-melissa-offline.json",
+        "docs/evidence/intune-remediation-melissa-work-folder.json"
       ],
       "areas": [
         "intune",
@@ -792,7 +795,8 @@
       "status": "experimental",
       "permissions": "Deployed through Intune Remediations; runs on the device as SYSTEM.",
       "tests": [
-        "tests/test_intune_remediations.py"
+        "tests/test_intune_remediations.py",
+        "tests/test_intune_work_folder.py"
       ],
       "sources": []
     },
@@ -869,7 +873,8 @@
         "Intune/Remediations/NodeJsMsiUpdate/Detect.ps1"
       ],
       "evidence": [
-        "docs/evidence/intune-remediation-nodejs-msi-update-lab.json"
+        "docs/evidence/intune-remediation-nodejs-msi-update-lab.json",
+        "docs/evidence/intune-remediation-nodejs-msi-update-work-folder.json"
       ],
       "areas": [
         "intune",
@@ -884,10 +889,11 @@
         "vulnerability"
       ],
       "runbook": "Intune/Remediations/NodeJsMsiUpdate/README.md",
-      "status": "verified",
+      "status": "experimental",
       "permissions": "Deployed through Intune Remediations; runs on the device as SYSTEM.",
       "tests": [
-        "tests/test_intune_remediation_nodejs.py"
+        "tests/test_intune_remediation_nodejs.py",
+        "tests/test_intune_work_folder.py"
       ],
       "sources": []
     },
@@ -899,7 +905,8 @@
       "effect": "read-only",
       "dependencies": [],
       "evidence": [
-        "docs/evidence/intune-remediation-nodejs-msi-update-detect-lab.json"
+        "docs/evidence/intune-remediation-nodejs-msi-update-detect-lab.json",
+        "docs/evidence/intune-remediation-nodejs-msi-update-detect-offline.json"
       ],
       "areas": [
         "intune",
@@ -914,7 +921,7 @@
         "vulnerability"
       ],
       "runbook": "Intune/Remediations/NodeJsMsiUpdate/README.md",
-      "status": "verified",
+      "status": "experimental",
       "permissions": "Deployed through Intune Remediations; runs on the device as SYSTEM.",
       "tests": [
         "tests/test_intune_remediation_nodejs.py"
@@ -931,7 +938,8 @@
         "Intune/Remediations/KeePassXCUpdate/Detect.ps1"
       ],
       "evidence": [
-        "docs/evidence/intune-remediation-keepassxc-update-lab.json"
+        "docs/evidence/intune-remediation-keepassxc-update-lab.json",
+        "docs/evidence/intune-remediation-keepassxc-update-work-folder.json"
       ],
       "areas": [
         "intune",
@@ -946,10 +954,11 @@
         "password-manager"
       ],
       "runbook": "Intune/Remediations/KeePassXCUpdate/README.md",
-      "status": "verified",
+      "status": "experimental",
       "permissions": "Deployed through Intune Remediations; runs on the device as SYSTEM.",
       "tests": [
-        "tests/test_intune_remediation_keepassxc.py"
+        "tests/test_intune_remediation_keepassxc.py",
+        "tests/test_intune_work_folder.py"
       ],
       "sources": []
     },
@@ -961,7 +970,8 @@
       "effect": "read-only",
       "dependencies": [],
       "evidence": [
-        "docs/evidence/intune-remediation-keepassxc-update-detect-lab.json"
+        "docs/evidence/intune-remediation-keepassxc-update-detect-lab.json",
+        "docs/evidence/intune-remediation-keepassxc-update-detect-offline.json"
       ],
       "areas": [
         "intune",
@@ -976,7 +986,7 @@
         "password-manager"
       ],
       "runbook": "Intune/Remediations/KeePassXCUpdate/README.md",
-      "status": "verified",
+      "status": "experimental",
       "permissions": "Deployed through Intune Remediations; runs on the device as SYSTEM.",
       "tests": [
         "tests/test_intune_remediation_keepassxc.py"

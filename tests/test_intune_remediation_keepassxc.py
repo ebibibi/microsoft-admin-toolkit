@@ -112,8 +112,9 @@ class ScriptTextTests(unittest.TestCase):
 
     def test_work_folder_is_locked_down(self):
         block = self.block(self.remediate, "Initialize-WorkDir")
-        self.assertIn("SetAccessRuleProtection($true, $false)", block)
-        self.assertIn("'S-1-5-18', 'S-1-5-32-544'", block)
+        # Protected (P): nothing inherited; full control for SYSTEM (SY) and Administrators (BA) only.
+        self.assertIn("'D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)'", block)
+        self.assertIn("Set-Acl -LiteralPath $WorkDir -AclObject $security", block)
 
     def test_startup_task_runs_on_battery_and_cleans_up(self):
         block = self.block(self.remediate, "Register-StartupInstall")

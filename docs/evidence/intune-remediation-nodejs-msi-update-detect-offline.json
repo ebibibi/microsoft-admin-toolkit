@@ -1,0 +1,18 @@
+{
+  "entry_id": "intune-remediation-nodejs-msi-update-detect",
+  "date": "2026-12-23",
+  "scope": "offline",
+  "outcome": "passed",
+  "artifacts": {
+    "Intune/Remediations/NodeJsMsiUpdate/Detect.ps1": "2d5e3e5563a12b92e36f27d5b6e76ef43a54f814f5c906654989e138fa7ba631",
+    "Intune/Remediations/NodeJsMsiUpdate/README.md": "bc69a01def4c9efe77e95c8956052c079a43f47a674cda33acaed56f46e70fb2",
+    "tests/test_intune_remediation_nodejs.py": "9de457501bc9c605d74a0d752030f930a3a280b81b3bb0a77931857292a3f4f0"
+  },
+  "runtime": "Ubuntu 22.04.5, PowerShell 7.7.1, Python 3.10.12, and Windows Server 2025, Windows PowerShell 5.1.26100.34029, as an administrator.",
+  "procedure": "Run python3 -m unittest tests.test_intune_work_folder against the previous revision, then against this one, with the existing remediation tests. Run only the folder functions in Windows PowerShell 5.1 in a temporary folder.",
+  "expected": "The offline tests of this script still pass.",
+  "observed": "The script is unchanged and its offline tests passed.",
+  "limitations": [
+    "Only the runbook, the tests or the paired remediation changed. The earlier lab record has not been repeated."
+  ]
+}
