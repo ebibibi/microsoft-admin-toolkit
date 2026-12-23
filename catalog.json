@@ -16,12 +16,17 @@
       "path": "Exchange/共有メールボックスへの権限付与/Add-RightsToSharedMailbox.ps1",
       "runbook": "Exchange/共有メールボックスへの権限付与/README.md",
       "effect": "changes-state",
-      "status": "legacy-unverified",
+      "status": "experimental",
       "permissions": "Not independently verified. Read runbook and verify least privilege for the target service.",
       "dependencies": [],
-      "tests": [],
+      "tests": [
+        "tests/test_exchange_changes.py",
+        "tests/pwsh_stub.py"
+      ],
       "sources": [],
-      "evidence": []
+      "evidence": [
+        "docs/evidence/add-rights-to-shared-mailbox-offline.json"
+      ]
     },
     {
       "id": "add-rightstosharedmailboxes",
@@ -38,12 +43,19 @@
       "path": "Exchange/共有メールボックスへの権限付与/Add-RightsToSharedMailboxes.ps1",
       "runbook": "Exchange/共有メールボックスへの権限付与/README.md",
       "effect": "changes-state",
-      "status": "legacy-unverified",
+      "status": "experimental",
       "permissions": "Not independently verified. Read runbook and verify least privilege for the target service.",
-      "dependencies": [],
-      "tests": [],
+      "dependencies": [
+        "Exchange/共有メールボックスへの権限付与/Add-RightsToSharedMailbox.ps1"
+      ],
+      "tests": [
+        "tests/test_exchange_changes.py",
+        "tests/pwsh_stub.py"
+      ],
       "sources": [],
-      "evidence": []
+      "evidence": [
+        "docs/evidence/add-rights-to-shared-mailboxes-offline.json"
+      ]
     },
     {
       "id": "add-secondaryaddresstomailbox",
@@ -60,12 +72,17 @@
       "path": "Exchange/セカンダリアドレスの追加/Add-SecondaryAddressToMailbox.ps1",
       "runbook": "Exchange/セカンダリアドレスの追加/README.md",
       "effect": "changes-state",
-      "status": "legacy-unverified",
+      "status": "experimental",
       "permissions": "Not independently verified. Read runbook and verify least privilege for the target service.",
       "dependencies": [],
-      "tests": [],
+      "tests": [
+        "tests/test_exchange_changes.py",
+        "tests/pwsh_stub.py"
+      ],
       "sources": [],
-      "evidence": []
+      "evidence": [
+        "docs/evidence/add-secondary-address-offline.json"
+      ]
     },
     {
       "id": "add-usertosecuritygroup",
@@ -82,12 +99,17 @@
       "path": "Exchange/セキュリティグループへの追加/Add-UserToSecurityGroup.ps1",
       "runbook": "Exchange/セキュリティグループへの追加/README.md",
       "effect": "changes-state",
-      "status": "legacy-unverified",
+      "status": "experimental",
       "permissions": "Not independently verified. Read runbook and verify least privilege for the target service.",
       "dependencies": [],
-      "tests": [],
+      "tests": [
+        "tests/test_exchange_changes.py",
+        "tests/pwsh_stub.py"
+      ],
       "sources": [],
-      "evidence": []
+      "evidence": [
+        "docs/evidence/add-user-to-security-group-offline.json"
+      ]
     },
     {
       "id": "check-dnsupdateregistry",
@@ -370,12 +392,17 @@
       "path": "EntraID/全てのリソースに対しての対象外の意図せぬ挙動対策/setattribute.ps1",
       "runbook": "EntraID/全てのリソースに対しての対象外の意図せぬ挙動対策/README.md",
       "effect": "changes-state",
-      "status": "legacy-unverified",
+      "status": "experimental",
       "permissions": "Not independently verified. Read runbook and verify least privilege for the target service.",
       "dependencies": [],
-      "tests": [],
+      "tests": [
+        "tests/test_entra_setattribute.py",
+        "tests/pwsh_stub.py"
+      ],
       "sources": [],
-      "evidence": []
+      "evidence": [
+        "docs/evidence/set-exclude-app-attribute-offline.json"
+      ]
     },
     {
       "id": "setup-inventoryreportprereqs",

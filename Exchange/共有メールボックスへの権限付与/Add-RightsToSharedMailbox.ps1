@@ -1,5 +1,8 @@
+﻿[CmdletBinding(SupportsShouldProcess)]
 param (
+    [Parameter(Mandatory=$true)]
     [string]$SharedMailbox,
+    [Parameter(Mandatory=$true)]
     [string]$User
 )
 
@@ -31,15 +34,29 @@ if (-not (Test-ExchangeOnlineConnection)) {
     Write-Host "既にExchange Onlineに接続されています。"
 }
 
+# 別のテナントを変更しないよう、接続先を表示する
+Get-ConnectionInformation -ErrorAction SilentlyContinue | Where-Object { $_.State -eq 'Connected' } | ForEach-Object {
+    Write-Host "接続先: テナント $($_.TenantID) / アカウント $($_.UserPrincipalName)"
+}
+
+$granted = @()
 try {
     # フルメールボックスアクセス権限を付与します
-    Add-MailboxPermission -Identity $SharedMailbox -User $User -AccessRights FullAccess -InheritanceType All -Confirm:$false
-    Write-Host "ユーザー '$User' に '$SharedMailbox' へのフルメールボックスアクセス権限を付与しました。"
+    if ($PSCmdlet.ShouldProcess($SharedMailbox, "'$User' に FullAccess を付与")) {
+        Add-MailboxPermission -Identity $SharedMailbox -User $User -AccessRights FullAccess -InheritanceType All -Confirm:$false -ErrorAction Stop
+        $granted += 'FullAccess'
+        Write-Host "ユーザー '$User' に '$SharedMailbox' へのフルメールボックスアクセス権限を付与しました。"
+    }
 
     # メールボックス所有者として送信する権限を付与します
-    Add-RecipientPermission -Identity $SharedMailbox -Trustee $User -AccessRights SendAs -Confirm:$false
-    Write-Host "ユーザー '$User' に '$SharedMailbox' から送信する権限 (SendAs) を付与しました。"
+    if ($PSCmdlet.ShouldProcess($SharedMailbox, "'$User' に SendAs を付与")) {
+        Add-RecipientPermission -Identity $SharedMailbox -Trustee $User -AccessRights SendAs -Confirm:$false -ErrorAction Stop
+        $granted += 'SendAs'
+        Write-Host "ユーザー '$User' に '$SharedMailbox' から送信する権限 (SendAs) を付与しました。"
+    }
 } catch {
-    Write-Error "権限付与中にエラーが発生しました: $($_.Exception.Message)"
+    $done = if ($granted) { $granted -join ', ' } else { 'なし' }
+    Write-Error "権限付与中にエラーが発生しました（付与済み: $done）: $($_.Exception.Message)"
     exit 1
 }
+exit 0

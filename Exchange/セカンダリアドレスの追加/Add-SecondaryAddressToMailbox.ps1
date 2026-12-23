@@ -1,5 +1,8 @@
+﻿[CmdletBinding(SupportsShouldProcess)]
 param (
+    [Parameter(Mandatory=$true)]
     [string]$Mailbox,
+    [Parameter(Mandatory=$true)]
     [string]$email
 )
 
@@ -24,6 +27,11 @@ if (-not (Test-ExchangeOnlineConnection)) {
     Write-Host "既にExchange Onlineに接続されています。"
 }
 
+# 別のテナントを変更しないよう、接続先を表示する
+Get-ConnectionInformation -ErrorAction SilentlyContinue | Where-Object { $_.State -eq 'Connected' } | ForEach-Object {
+    Write-Host "接続先: テナント $($_.TenantID) / アカウント $($_.UserPrincipalName)"
+}
+
 try {
     # 既存のメールアドレスリストを取得
     $existingEmails = Get-Mailbox -Identity $Mailbox -ErrorAction Stop | Select-Object -ExpandProperty EmailAddresses
@@ -37,16 +45,15 @@ try {
 
     if ($existingEmails -contains "smtp:$email") {
         Write-Output "エイリアス '$email' は既にメールボックス '$Mailbox' に存在します。"
-    } else {
-        # 新しいメールアドレスを追加
-        $newEmails = $existingEmails + "smtp:$email"
-
-        # メールアドレスリストを更新
-        Set-Mailbox -Identity $Mailbox -EmailAddresses $newEmails -ErrorAction Stop
+    } elseif ($PSCmdlet.ShouldProcess($Mailbox, "セカンダリメールアドレス '$email' を追加")) {
+        # 一覧全体を書き戻すと、同時に行われた変更を消してしまうため、追加分だけを渡す
+        Set-Mailbox -Identity $Mailbox -EmailAddresses @{ Add = "smtp:$email" } -ErrorAction Stop
 
         Write-Output "セカンダリメールアドレス '$email' をメールボックス '$Mailbox' に追加しました。"
     }
 }
 catch {
     Write-Error "エラーが発生しました: $_"
+    exit 1
 }
+exit 0

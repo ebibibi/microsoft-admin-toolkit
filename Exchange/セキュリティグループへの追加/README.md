@@ -16,6 +16,14 @@ pwsh ./Add-UserToSecurityGroup.ps1 -UserId '<ユーザーのメールID>' -Secur
 pwsh ./Add-UserToSecurityGroup.ps1 -UserId 'user@example.com' -SecurityGroup 'Sales Team' -adminUserId 'admin@example.com'
 ```
 
+## 安全のための動作
+
+- 変更する前に、接続先のテナント ID とアカウントを表示します。別のテナントなら Ctrl+C で止めてください。
+- `-WhatIf` を付けると、何も変更せずに予定だけを表示します。`-Confirm` を付けると、1件ずつ確認します。
+- 管理者・グループ・ユーザーのどれかを1件に特定できないときは、何も変更しません。
+- 追加した管理者は、処理のあともグループの所有者（ManagedBy）に残ります。不要なら手作業で外してください。
+- 失敗した場合は終了コード 1 で終わります。
+
 ## 前提条件
 
 - PowerShell 7 以上
