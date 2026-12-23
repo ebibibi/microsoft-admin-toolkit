@@ -1,0 +1,21 @@
+{
+  "entry_id": "export-teamsmembers",
+  "date": "2026-12-23",
+  "scope": "offline",
+  "outcome": "passed",
+  "artifacts": {
+    "Teams/TeamおよびTeamメンバーの一覧表示/Export-TeamsMembers.ps1": "4bd30812c6a42d1de7f0e4e1c60a876a0a408bb96ee37ee7568b5c48cb0439ca",
+    "Teams/TeamおよびTeamメンバーの一覧表示/README.md": "2cb8ef645b02ed1cc5fb51e7650558dcaf5f74a2e4c48e03aa5ef551efb57381",
+    "tests/test_export_teams_members.py": "6d6d53ef9ed5f7164157f573a86c985f8c88b369a407eb4c41ce5eab99974c5d",
+    "tests/test_export_failures.py": "8fee8e4d1737eb1d24c77fa1d74911e47d086e41543cdfa61f333f79850e208c",
+    "tests/pwsh_stub.py": "2973878abaec540ee1b101f8d28bc47eb1a2d93036e5ccf6765677b5d794072b"
+  },
+  "runtime": "Ubuntu 22.04.5, PowerShell 7.7.1, Python 3.10.12. Service modules were replaced by stub modules. Also Windows Server 2025, Windows PowerShell 5.1.26100.34029, ja-JP.",
+  "procedure": "Run python3 -m unittest tests.test_export_failures and the existing Teams export tests against the previous revision, then against this one.",
+  "expected": "No report is written when the team list cannot be read. Unreadable cells are marked, other teams are exported and the run ends with an error. Complete exports keep their columns and values.",
+  "observed": "Previous revision: 6 of 7 cases in tests.test_export_failures failed. This revision: all cases in the three test modules passed. The two Teams scripts were also run with stub modules in Windows PowerShell 5.1.26100 (ja-JP): complete and partial exports were UTF-8 with BOM and Japanese team names were intact.",
+  "limitations": [
+    "No tenant was contacted. Sign-in, permissions, throttling and real cmdlet error behaviour are untested.",
+    "Values are exported as returned; text that a spreadsheet could read as a formula is not altered."
+  ]
+}
