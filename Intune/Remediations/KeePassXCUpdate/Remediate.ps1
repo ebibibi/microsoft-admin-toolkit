@@ -60,18 +60,25 @@ function Assert-VcRuntime {
     if ($missing) { throw "Visual C++ runtime missing ($($missing -join ', ')). Deploy it first; the next run retries." }
 }
 
+function Test-TrustedOwner {
+    param([string]$Path)
+    # An owner can always change the access list, so it must be SYSTEM or Administrators.
+    $owner = (Get-Acl -LiteralPath $Path).GetOwner([System.Security.Principal.SecurityIdentifier]).Value
+    return $owner -in 'S-1-5-18', 'S-1-5-32-544'
+}
+
 function Initialize-WorkDir {
-    New-Item -ItemType Directory -Path $WorkDir -Force | Out-Null
-    # ProgramData lets users create files, and the MSI later runs as SYSTEM.
-    $acl = New-Object System.Security.AccessControl.DirectorySecurity
-    $acl.SetAccessRuleProtection($true, $false)
-    foreach ($sid in 'S-1-5-18', 'S-1-5-32-544') {
-        $identity = New-Object System.Security.Principal.SecurityIdentifier($sid)
-        $rule = New-Object System.Security.AccessControl.FileSystemAccessRule(
-            $identity, 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow')
-        $acl.AddAccessRule($rule)
+    # The checked MSI waits here between runs, so the folder has a fixed name.
+    # ProgramData lets users create folders, and the MSI later runs as SYSTEM.
+    $security = New-Object System.Security.AccessControl.DirectorySecurity
+    $security.SetSecurityDescriptorSddlForm('D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)')
+    # Sets the access list at creation. An existing folder is left as it is and checked below.
+    [void][System.IO.Directory]::CreateDirectory($WorkDir, $security)
+    $isLink = (Get-Item -LiteralPath $WorkDir -Force).Attributes -band [System.IO.FileAttributes]::ReparsePoint
+    if ($isLink -or -not (Test-TrustedOwner $WorkDir)) {
+        throw "$WorkDir was not created by SYSTEM or Administrators. Check and remove it; the next run retries."
     }
-    Set-Acl -Path $WorkDir -AclObject $acl
+    Set-Acl -LiteralPath $WorkDir -AclObject $security
 }
 
 function Test-Msi {
@@ -90,7 +97,11 @@ function Get-CheckedMsi {
     $msi = Join-Path $WorkDir $Target.Name
     Get-ChildItem -Path $WorkDir -Filter '*.msi' | Where-Object { $_.FullName -ne $msi } | Remove-Item -Force
     if (Test-Path $msi) {
-        try { Test-Msi -Path $msi -Sha256 $Target.Sha256; return $msi }
+        try {
+            if (-not (Test-TrustedOwner $msi)) { throw 'Unexpected owner' }
+            Test-Msi -Path $msi -Sha256 $Target.Sha256
+            return $msi
+        }
         catch { Remove-Item $msi -Force }
     }
     Invoke-WebRequest -Uri $Target.Url -OutFile $msi -UseBasicParsing -TimeoutSec 600

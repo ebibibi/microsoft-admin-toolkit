@@ -1,0 +1,21 @@
+{
+  "entry_id": "intune-remediation-nodejs-msi-update",
+  "date": "2026-12-23",
+  "scope": "offline",
+  "outcome": "passed",
+  "artifacts": {
+    "Intune/Remediations/NodeJsMsiUpdate/Remediate.ps1": "cdb80df7fa814e4589767981d239983b60c465621149a7495e9a6b4db35f77b8",
+    "Intune/Remediations/NodeJsMsiUpdate/README.md": "bc69a01def4c9efe77e95c8956052c079a43f47a674cda33acaed56f46e70fb2",
+    "Intune/Remediations/NodeJsMsiUpdate/Detect.ps1": "2d5e3e5563a12b92e36f27d5b6e76ef43a54f814f5c906654989e138fa7ba631",
+    "tests/test_intune_remediation_nodejs.py": "9de457501bc9c605d74a0d752030f930a3a280b81b3bb0a77931857292a3f4f0",
+    "tests/test_intune_work_folder.py": "baac745561d3312a0842a849b2838827ea3859498d350fc6d799446adcb34736"
+  },
+  "runtime": "Ubuntu 22.04.5, PowerShell 7.7.1, Python 3.10.12, and Windows Server 2025, Windows PowerShell 5.1.26100.34029, as an administrator.",
+  "procedure": "Run python3 -m unittest tests.test_intune_work_folder against the previous revision, then against this one, with the existing remediation tests. Run only the folder functions in Windows PowerShell 5.1 in a temporary folder.",
+  "expected": "The work folder grants access to SYSTEM and Administrators only from creation. A kept folder with another owner, or a junction, is refused.",
+  "observed": "Previous revision: all 3 cases failed. This revision: they passed with the existing tests. In Windows PowerShell 5.1 the folder and a file in it had the expected owner and access list. The function that keeps a folder refused another owner and a junction.",
+  "limitations": [
+    "Nothing was downloaded or installed, and nothing ran as SYSTEM or through Intune.",
+    "Earlier lab records apply to the previous revision."
+  ]
+}

@@ -33,6 +33,8 @@ a required assignment does not uninstall the app. Do not change it to an *uninst
 
 ## Limits
 
+- If `%ProgramData%\KeePassXCUpdate` exists but does not belong to SYSTEM or Administrators, the
+  remediation stops with an error. Check the folder and remove it.
 - Startup tasks do not run after a shutdown with Fast Startup on, only after a restart or a cold
   boot. A device that keeps KeePassXC open takes the update at its next restart, typically the
   monthly Windows update.

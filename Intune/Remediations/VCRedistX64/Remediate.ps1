@@ -8,10 +8,22 @@
 #>
 $ErrorActionPreference = 'Stop'
 $Url = 'https://aka.ms/vs/17/release/vc_redist.x64.exe'
-$Installer = Join-Path $env:TEMP 'vc_redist.x64.exe'
+$WorkDir = $null
+
+function New-SecureWorkDir {
+    param([string]$Name)
+    # Only SYSTEM and Administrators can write here, from the moment the folder exists.
+    $security = New-Object System.Security.AccessControl.DirectorySecurity
+    $security.SetSecurityDescriptorSddlForm('D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)')
+    $path = Join-Path $env:ProgramData "$Name-$([guid]::NewGuid().ToString('N'))"
+    [void][System.IO.Directory]::CreateDirectory($path, $security)
+    $path
+}
 
 try {
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    $WorkDir = New-SecureWorkDir 'VCRedistX64'
+    $Installer = Join-Path $WorkDir 'vc_redist.x64.exe'
     Invoke-WebRequest -Uri $Url -OutFile $Installer -UseBasicParsing
 
     $sig = Get-AuthenticodeSignature -FilePath $Installer
@@ -32,5 +44,5 @@ catch {
     exit 1
 }
 finally {
-    Remove-Item -Path $Installer -Force -ErrorAction SilentlyContinue
+    if ($WorkDir) { Remove-Item -Path $WorkDir -Recurse -Force -ErrorAction SilentlyContinue }
 }

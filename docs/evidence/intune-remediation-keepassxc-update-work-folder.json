@@ -1,0 +1,21 @@
+{
+  "entry_id": "intune-remediation-keepassxc-update",
+  "date": "2026-12-23",
+  "scope": "offline",
+  "outcome": "passed",
+  "artifacts": {
+    "Intune/Remediations/KeePassXCUpdate/Remediate.ps1": "c5449f27148ca304e292277541bb3028e0a969706f24877772ef601d416a6c84",
+    "Intune/Remediations/KeePassXCUpdate/README.md": "c6b53334853073dc809c0f3cd7636ada2dca4a21f0639e619deda66079cf8a8c",
+    "Intune/Remediations/KeePassXCUpdate/Detect.ps1": "52f0095672c15bea2ba89075f302cfef5b5b8cd87a12b134bd9561c835347081",
+    "tests/test_intune_remediation_keepassxc.py": "cbf7371c7761b81365833e06d853cfa80cc31828a251af350279f6fce53b4704",
+    "tests/test_intune_work_folder.py": "baac745561d3312a0842a849b2838827ea3859498d350fc6d799446adcb34736"
+  },
+  "runtime": "Ubuntu 22.04.5, PowerShell 7.7.1, Python 3.10.12, and Windows Server 2025, Windows PowerShell 5.1.26100.34029, as an administrator.",
+  "procedure": "Run python3 -m unittest tests.test_intune_work_folder against the previous revision, then against this one, with the existing remediation tests. Run only the folder functions in Windows PowerShell 5.1 in a temporary folder.",
+  "expected": "The work folder grants access to SYSTEM and Administrators only from creation. A kept folder with another owner, or a junction, is refused.",
+  "observed": "Previous revision: all 3 cases failed. This revision: they passed with the existing tests. In Windows PowerShell 5.1 the folder and a file in it had the expected owner and access list. The function that keeps a folder refused another owner and a junction.",
+  "limitations": [
+    "Nothing was downloaded or installed, and nothing ran as SYSTEM or through Intune.",
+    "Earlier lab records apply to the previous revision."
+  ]
+}
