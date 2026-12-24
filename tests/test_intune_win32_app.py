@@ -1,14 +1,14 @@
-import importlib.util
 import json
+import sys
 import unittest
 import zipfile
 import io
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location("deploy_win32_app", ROOT / "Intune/tools/deploy_win32_app.py")
-mod = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(mod)
+sys.path.insert(0, str(ROOT / "Intune" / "tools"))
+import deploy_win32_app as mod  # noqa: E402
+
 MANIFEST = ROOT / "Intune/Win32Apps/CloudflareOneClient/app.json"
 
 

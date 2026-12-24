@@ -9,6 +9,9 @@ the GRAPH_ACCESS_TOKEN environment variable. Required: an Intune role that can
 manage scripts and DeviceManagementScripts.ReadWrite.All (older tenants accept
 DeviceManagementConfiguration.ReadWrite.All). Use --dry-run to print the
 requests without calling Graph.
+
+The assign action replaces every existing assignment. The previous ones are
+printed first.
 """
 from __future__ import annotations
 
@@ -17,12 +20,12 @@ import base64
 import json
 import os
 import sys
-import urllib.error
 import urllib.parse
-import urllib.request
 from pathlib import Path
 
-GRAPH = "https://graph.microsoft.com/beta"
+from graph_client import Graph
+
+SCRIPTS = "deviceManagement/deviceHealthScripts"
 ROOT = Path(__file__).resolve().parents[1] / "Remediations"
 RUN_AS = {"system", "user"}
 
@@ -80,33 +83,14 @@ def build_assignment_body(group_id: str, hourly_interval: int) -> dict:
     }
 
 
-class Graph:
-    def __init__(self, token: str):
-        self.token = token
-
-    def call(self, method: str, path: str, body: dict | None = None) -> dict:
-        req = urllib.request.Request(
-            f"{GRAPH}/{path}",
-            method=method,
-            data=json.dumps(body).encode() if body is not None else None,
-            headers={"Authorization": f"Bearer {self.token}", "Content-Type": "application/json"},
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=60) as res:
-                raw = res.read()
-        except urllib.error.HTTPError as err:
-            detail = err.read().decode(errors="replace")[:500]
-            raise RuntimeError(f"{method} {path} -> {err.code}: {detail}") from err
-        return json.loads(raw) if raw else {}
-
-    def find_by_name(self, name: str) -> str | None:
-        quoted = name.replace("'", "''")
-        query = urllib.parse.quote(f"displayName eq '{quoted}'")
-        found = self.call("GET", f"deviceManagement/deviceHealthScripts?$filter={query}&$select=id,displayName")
-        matches = [s["id"] for s in found.get("value", []) if s.get("displayName") == name]
-        if len(matches) > 1:
-            raise RuntimeError(f"more than one remediation named {name!r}")
-        return matches[0] if matches else None
+def find_by_name(graph: Graph, name: str) -> str | None:
+    quoted = name.replace("'", "''")
+    query = urllib.parse.quote(f"displayName eq '{quoted}'")
+    found = graph.get_all(f"{SCRIPTS}?$filter={query}&$select=id,displayName")
+    matches = [s["id"] for s in found if s.get("displayName") == name]
+    if len(matches) > 1:
+        raise RuntimeError(f"more than one remediation named {name!r}")
+    return matches[0] if matches else None
 
 
 def main(argv: list[str]) -> int:
@@ -122,6 +106,9 @@ def main(argv: list[str]) -> int:
 
     items = load_manifest(args.manifest)
     if args.only:
+        unknown = set(args.only) - {i["folder"] for i in items}
+        if unknown:
+            ap.error(f"--only names folders that are not in the manifest: {', '.join(sorted(unknown))}")
         items = [i for i in items if i["folder"] in set(args.only)]
     root = args.manifest.resolve().parent
     assignment = build_assignment_body(args.group_id, args.hourly_interval)
@@ -140,14 +127,15 @@ def main(argv: list[str]) -> int:
     graph = Graph(token)
     for item in items:
         body = build_script_body(item, root, args.name_prefix, args.publisher)
-        script_id = graph.find_by_name(body["displayName"])
+        script_id = find_by_name(graph, body["displayName"])
         if script_id:
-            graph.call("PATCH", f"deviceManagement/deviceHealthScripts/{script_id}", body)
+            graph.show_replaced_assignments(f"{SCRIPTS}/{script_id}")
+            graph.call("PATCH", f"{SCRIPTS}/{script_id}", body)
             action = "updated"
         else:
-            script_id = graph.call("POST", "deviceManagement/deviceHealthScripts", body)["id"]
+            script_id = graph.call("POST", SCRIPTS, body)["id"]
             action = "created"
-        graph.call("POST", f"deviceManagement/deviceHealthScripts/{script_id}/assign", assignment)
+        graph.call("POST", f"{SCRIPTS}/{script_id}/assign", assignment)
         print(f"{action} and assigned: {body['displayName']} ({script_id})")
     return 0
 

@@ -606,15 +606,18 @@
       "status": "experimental",
       "permissions": "Graph DeviceManagementScripts.ReadWrite.All (or DeviceManagementConfiguration.ReadWrite.All) and an Intune role that manages scripts.",
       "dependencies": [
-        "Intune/Remediations/remediations.json"
+        "Intune/Remediations/remediations.json",
+        "Intune/tools/graph_client.py"
       ],
       "tests": [
-        "tests/test_intune_remediations.py"
+        "tests/test_intune_remediations.py",
+        "tests/test_intune_graph_client.py"
       ],
       "sources": [],
       "evidence": [
         "docs/evidence/intune-deploy-remediations-offline.json",
-        "docs/evidence/intune-deploy-remediations-offline-2.json"
+        "docs/evidence/intune-deploy-remediations-offline-2.json",
+        "docs/evidence/intune-deploy-remediations-offline-3.json"
       ]
     },
     {
@@ -878,17 +881,20 @@
         "warp"
       ],
       "runbook": "Intune/Win32Apps/README.md",
-      "status": "verified",
+      "status": "experimental",
       "permissions": "DeviceManagementApps.ReadWrite.All and an Intune role that can manage apps.",
       "tests": [
-        "tests/test_intune_win32_app.py"
+        "tests/test_intune_win32_app.py",
+        "tests/test_intune_graph_client.py"
       ],
       "sources": [],
       "evidence": [
-        "docs/evidence/intune-win32-app-deploy-production.json"
+        "docs/evidence/intune-win32-app-deploy-production.json",
+        "docs/evidence/intune-win32-app-deploy-offline.json"
       ],
       "dependencies": [
-        "Intune/Win32Apps/CloudflareOneClient/app.json"
+        "Intune/Win32Apps/CloudflareOneClient/app.json",
+        "Intune/tools/graph_client.py"
       ]
     },
     {
